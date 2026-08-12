@@ -23,8 +23,15 @@ logger:
   level: INFO
 
 packages:
-  - !include common/network/wifi_iot.yaml
+  - !include common/wifi.yaml
   - !include common/sensor_base.yaml
+    
+# Captive Portal: Serves a web page on the fallback AP to let you change Wi-Fi settings
+captive_portal:
+
+# Enable native web server for quick local IP diagnostics
+web_server:
+  port: 80
 
 output:
   # Enable pin for the HLW8012 power metering chip (Tasmota Output Hi on GPIO14)
