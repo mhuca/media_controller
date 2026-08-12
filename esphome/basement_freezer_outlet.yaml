@@ -23,7 +23,8 @@ logger:
   level: INFO
 
 packages:
-  - !include common/wifi.yaml
+  - !include common/network/wifi_iot.yaml
+  - !include common/sensor_base.yaml
 
 output:
   # Enable pin for the HLW8012 power metering chip (Tasmota Output Hi on GPIO14)
@@ -36,7 +37,7 @@ output:
     pin:
       number: GPIO01
       inverted: true
-
+      
   - id: led_2
     platform: gpio
     pin:
