@@ -1,6 +1,6 @@
 substitutions:
-  device_name: "basement-freezer-plug"
-  friendly_name: "Basement Freezer Plug"
+  device_name: "basement-freezer-outlet"
+  friendly_name: "Basement Freezer Outlet"
   area_id: "basement"
   board: esp01_1m
 
@@ -12,8 +12,14 @@ esphome:
     then:
       - output.turn_on: metering_ic_power
 
+ota:
+  - platform: esphome
+    
 logger:
   level: INFO
+
+packages:
+  board_template: !include common/templates/ts602s_switch.yaml
 
 output:
   # Enable pin for the HLW8012 power metering chip (Tasmota Output Hi on GPIO14)
@@ -85,20 +91,7 @@ binary_sensor:
       then:
         - switch.toggle: relay_1
 
-# -----------------------------------------------------------------------------
-# Network & API Integration
-# -----------------------------------------------------------------------------
-wifi:
-  ssid: !secret wifi_ssid
-  password: !secret wifi_password
 
 api:
   id: esphome_api
 
-mqtt:
-  broker: 10.0.168.36
-  port: 1883
-  username: !secret mqtt_user
-  password: !secret mqtt_password
-  keepalive: 15s
-  discovery: false
