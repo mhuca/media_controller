@@ -75,6 +75,9 @@ api:
         b6: int
         b7: int
       then:
+        - logger.log:
+            format: ">>> EX-LINK TX Bytes: [0x%02X, 0x%02X, 0x%02X, 0x%02X, 0x%02X, 0x%02X, 0x%02X]"
+            args: [ 'b1', 'b2', 'b3', 'b4', 'b5', 'b6', 'b7' ]
         # We write directly to our clean, dedicated TX bus ID!
         - uart.write:
             id: rs232_tx
