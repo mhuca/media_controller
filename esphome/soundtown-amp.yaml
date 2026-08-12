@@ -21,7 +21,7 @@ switch:
     name: Relay
     pin: GPIO12
     id: relay
-     # Resume last state on boot if possible. Else, off
+    # Resume last state on boot if possible. Else, off
     restore_mode: RESTORE_DEFAULT_OFF
     on_turn_on:
       then:
