@@ -12,14 +12,18 @@ esphome:
     then:
       - output.turn_on: metering_ic_power
 
-ota:
-  - platform: esphome
+esp8266:
+  board: ${board}
+  restore_from_flash: true
+
+preferences:
+  flash_write_interval: 30s
     
 logger:
   level: INFO
 
 packages:
-  board_template: !include common/templates/ts602s_switch.yaml
+  - !include common/wifi.yaml
 
 output:
   # Enable pin for the HLW8012 power metering chip (Tasmota Output Hi on GPIO14)
