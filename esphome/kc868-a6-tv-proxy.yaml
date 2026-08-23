@@ -271,6 +271,7 @@ select:
     icon: "mdi:hdmi-port"
     optimistic: true
     initial_option: "tv_on"
+    restore_value: true
     options:
       - "tv_off"
       - "tv_on"
