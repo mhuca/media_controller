@@ -297,7 +297,7 @@ select:
               return;
             }
             // Publish Art Mode boolean truth without touching select behavior
-            id(tv_art_mode_sensor).publish_state(x == "Art Mode");
+            id(tv_art_mode_sensor).publish_state(x == "art");
 
             
             // Transmit array directly over the un-bugged TX bus
