@@ -85,13 +85,17 @@ api:
               return {(uint8_t)b1, (uint8_t)b2, (uint8_t)b3, (uint8_t)b4, (uint8_t)b5, (uint8_t)b6, (uint8_t)b7};
         # Synchronize ESPHome state select based on b3 / b6 byte values
         - lambda: |-
-            if (b3 == 0x05) { // Source Change Command
-              if (b6 == 0x00) id(tv_active_source).publish_state("HDMI1");
-              else if (b6 == 0x01) id(tv_active_source).publish_state("HDMI2");
-              else if (b6 == 0x02) id(tv_active_source).publish_state("HDMI3");
-              else if (b6 == 0x03) id(tv_active_source).publish_state("HDMI4");
-            } else if (b2 == 0x22 && b5 == 0x01) {
+            if (b3 == 10 && b5 == 5) {
+              if (b6 == 0) id(tv_active_source).publish_state("HDMI1");
+              else if (b6 == 1) id(tv_active_source).publish_state("HDMI2");
+              else if (b6 == 2) id(tv_active_source).publish_state("HDMI3");
+              else if (b6 == 3) id(tv_active_source).publish_state("HDMI4");
+            } else if (b3 == 0 && b6 == 0) {
               id(tv_active_source).publish_state("Power Off");
+            } else if (b3 == 0 && b6 == 2) {
+              id(tv_active_source).publish_state("Power On");
+            } else if (b3 == 13 && b6 == 2) {
+              id(tv_active_source).publish_state("Art Mode");
             }
             
 
