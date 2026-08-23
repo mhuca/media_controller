@@ -160,7 +160,7 @@ binary_sensor:
     name: "Art Mode"
     id: tv_art_mode_sensor
     device_class: power
-    icon: "mdi:panarama-outline"
+    icon: "mdi:panorama-outline"
     
   - platform: gpio
     name: "KC868-A6-IN-1"
