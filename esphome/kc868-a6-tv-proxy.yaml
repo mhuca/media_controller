@@ -270,30 +270,25 @@ select:
             format: ">>> ESPHome TV Source Selected: %s"
             args: ["x.c_str()"]
         - lambda: |-
-            uint8_t bytes[7] = {0x08, 0x22, 0x0A, 0x00, 0x00, 0x00, 0x00};
-            
+            uint8_t bytes[7] = {8, 34, 0, 0, 0, 0, 0};
+
             if (x == "Power Off") {
-              bytes[1] = 0x22; bytes[2] = 0x00; bytes[3] = 0x00; bytes[4] = 0x00; bytes[5] = 0x01; // Discrete Off
+              bytes[2] = 0;  bytes[3] = 0; bytes[4] = 0; bytes[5] = 0; bytes[6] = 214;
+            } else if (x == "Power On") {
+              bytes[2] = 0;  bytes[3] = 0; bytes[4] = 0; bytes[5] = 2; bytes[6] = 212;
             } else if (x == "HDMI1") {
-              bytes[1] = 0x0A; bytes[2] = 0x00; bytes[3] = 0x05; bytes[4] = 0x00; bytes[5] = 0x00; // HDMI 1
+              bytes[2] = 10; bytes[3] = 0; bytes[4] = 5; bytes[5] = 0; bytes[6] = 199;
             } else if (x == "HDMI2") {
-              bytes[1] = 0x0A; bytes[2] = 0x00; bytes[3] = 0x05; bytes[4] = 0x00; bytes[5] = 0x01; // HDMI 2
+              bytes[2] = 10; bytes[3] = 0; bytes[4] = 5; bytes[5] = 1; bytes[6] = 198;
             } else if (x == "HDMI3") {
-              bytes[1] = 0x0A; bytes[2] = 0x00; bytes[3] = 0x05; bytes[4] = 0x00; bytes[5] = 0x02; // HDMI 3
+              bytes[2] = 10; bytes[3] = 0; bytes[4] = 5; bytes[5] = 2; bytes[6] = 197;
             } else if (x == "HDMI4") {
-              bytes[1] = 0x0A; bytes[2] = 0x00; bytes[3] = 0x05; bytes[4] = 0x00; bytes[5] = 0x03; // HDMI 4
+              bytes[2] = 10; bytes[3] = 0; bytes[4] = 5; bytes[5] = 3; bytes[6] = 196;
             } else if (x == "Art Mode") {
-              bytes[1] = 0x0A; bytes[2] = 0x00; bytes[3] = 0x0E; bytes[4] = 0x00; bytes[5] = 0x00; // Toggle/Art Mode
+              bytes[2] = 13; bytes[3] = 0; bytes[4] = 0; bytes[5] = 2; bytes[6] = 199;
             } else {
               return;
             }
-
-            // Calculate Samsung EX-LINK Checksum: (0x100 - sum(b1..b6)) & 0xFF
-            uint32_t sum = 0;
-            for (int i = 0; i < 6; i++) {
-              sum += bytes[i];
-            }
-            bytes[6] = (uint8_t)((0x100 - sum) & 0xFF);
 
             // Transmit array directly over the un-bugged TX bus
             id(rs232_tx).write_array(bytes, 7);
