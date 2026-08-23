@@ -156,6 +156,12 @@ pcf8574:
 #     id: rtc_time
 
 binary_sensor:
+  - platform: template
+    name: "Art Mode"
+    id: tv_art_mode_sensor
+    device_class: power
+    icon: "mdi:panarama-outline"
+    
   - platform: gpio
     name: "KC868-A6-IN-1"
     pin:
@@ -290,6 +296,9 @@ select:
             } else {
               return;
             }
+            // Publish Art Mode boolean truth without touching select behavior
+            id(tv_art_mode_sensor).publish_state(x == "Art Mode");
 
+            
             // Transmit array directly over the un-bugged TX bus
             id(rs232_tx).write_array(bytes, 7);
