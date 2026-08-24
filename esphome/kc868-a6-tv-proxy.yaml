@@ -77,6 +77,7 @@ mqtt:
   password: !secret mqtt_password
   keepalive: 15s
   discovery: false  # <--- DISABLE AUTO-DISCOVERY (PREVENTS DUPLICATE HA ENTITIES)
+  discovery_prefix: "dummy"
   on_message:
     # --- EVENT 1: TV Auto-Slept (<10W) ---
     - topic: home/living_room/frame_tv/power_state
