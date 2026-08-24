@@ -96,7 +96,7 @@ mqtt:
 
     # --- EVENT 2: TV Auto-Woke (>10W) ---
     - topic: home/living_room/frame_tv/power_state
-      payload: 'tv_on'
+      payload: "tv_on"
       then:
         # Step A: Restore select entity from global variable
         - select.set:
