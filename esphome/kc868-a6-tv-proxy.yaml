@@ -158,7 +158,7 @@ api:
             } else if (b3 == 0 && b6 == 2) {
               id(tv_active_source).publish_state("tv_on");
               id(tv_art_mode_sensor).publish_state(false);
-            } else if (b3 == 13 && b6 == 2 && id(tv_art_mode_sensor).state == false) {
+            } else if (b3 == 13 && b6 == 2 && !id(tv_art_mode_sensor).state) {
               id(tv_active_source).publish_state("art");
               id(tv_art_mode_sensor).publish_state(true);
             }
@@ -361,7 +361,7 @@ select:
               bytes[2] = 10; bytes[3] = 0; bytes[4] = 5; bytes[5] = 2; bytes[6] = 197;
             } else if (x == "hdmi4") {
               bytes[2] = 10; bytes[3] = 0; bytes[4] = 5; bytes[5] = 3; bytes[6] = 196;
-            } else if (x == "art" && id(tv_art_mode_sensor).state != false ) {
+            } else if (x == "art" && !id(tv_art_mode_sensor).state ) {
               bytes[2] = 13; bytes[3] = 0; bytes[4] = 0; bytes[5] = 2; bytes[6] = 199;
             } else {
               return;
