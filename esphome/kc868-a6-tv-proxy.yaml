@@ -158,7 +158,7 @@ api:
             } else if (b3 == 0 && b6 == 2) {
               id(tv_active_source).publish_state("tv_on");
               id(tv_art_mode_sensor).publish_state(false);
-            } else if (b3 == 13 && b6 == 2) {
+            } else if (b3 == 13 && b6 == 2 && id(tv_art_mode_sensor).state == false) {
               id(tv_active_source).publish_state("art");
               id(tv_art_mode_sensor).publish_state(true);
             }
