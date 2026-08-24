@@ -80,7 +80,7 @@ mqtt:
         # Step A: Save current source ONLY IF not already tv_off
         - if:
             condition:
-              lambda: 'return id(tv_active_source).state != "tv_off";'
+              lambda: 'return id(tv_active_source).current_option != "tv_off";'
             then:
               - globals.set:
                   id: previous_tv_source
