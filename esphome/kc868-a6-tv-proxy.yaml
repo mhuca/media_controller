@@ -72,6 +72,11 @@ globals:
     
 mqtt:
   broker: 10.0.168.36
+  port: 1883
+  username: !secret mqtt_user
+  password: !secret mqtt_password
+  keepalive: 15s
+  discovery: false  # <--- DISABLE AUTO-DISCOVERY (PREVENTS DUPLICATE HA ENTITIES)
   on_message:
     # --- EVENT 1: TV Auto-Slept (<10W) ---
     - topic: home/living_room/frame_tv/power_state
