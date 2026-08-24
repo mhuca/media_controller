@@ -33,7 +33,7 @@ mqtt:
   password: !secret mqtt_password
   keepalive: 15s
   discovery: false  # <--- DISABLE AUTO-DISCOVERY (PREVENTS DUPLICATE HA ENTITIES)
-
+  discovery_prefix: "dummy"  # Prevents ESPHome from publishing discovery configs entirely
   
 api:
   reboot_timeout: 0s
