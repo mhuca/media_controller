@@ -107,7 +107,8 @@ mqtt:
         # Step A: Restore select entity from global variable
         - select.set:
             id: tv_active_source
-            option: !lambda 'return id(previous_tv_source);'
+            option: 'art'
+            # option: !lambda 'return id(previous_tv_source);'
         
         # Step B: Update binary sensor based on restored state
         - if:
