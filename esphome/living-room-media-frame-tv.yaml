@@ -25,7 +25,16 @@ web_server:
   port: 80
 
 captive_portal:
+  
+mqtt:
+  broker: 10.0.168.36
+  port: 1883
+  username: !secret mqtt_user
+  password: !secret mqtt_password
+  keepalive: 15s
+  discovery: false  # <--- DISABLE AUTO-DISCOVERY (PREVENTS DUPLICATE HA ENTITIES)
 
+  
 api:
   reboot_timeout: 0s
   # services:
@@ -76,6 +85,10 @@ logger:
   level: DEBUG
   baud_rate: 0 
 
+globals:
+  - id: tv_is_sleeping
+    type: bool
+    initial_value: 'false'
 # globals:
 #   - id: pulse_count
 #     type: int
@@ -136,6 +149,7 @@ sensor:
   #     //}
   #     return (float)pulses;
 
+
   - platform: hlw8012
     sel_pin: { number: GPIO12, inverted: true }
     cf_pin: GPIO4
@@ -143,11 +157,42 @@ sensor:
     voltage_divider: 780 
     current_resistor: 0.001
     change_mode_every: 1 
-    update_interval: 5s 
+    update_interval: 5s       
     power:
       id: raw_power
       name: "Power"
       unit_of_measurement: W
+      on_value:
+        then:
+          - if:
+              condition:
+                and:
+                  - lambda: 'return x < 50.0;'
+                  - lambda: 'return !id(tv_is_sleeping);'
+              then:
+                - globals.set:
+                    id: tv_is_sleeping
+                    value: 'true'
+                - mqtt.publish:
+                    topic: frame_tv/power_state
+                    payload: "tv_off"
+                    retain: true
+                - logger.log: "TV Power dropped below 50W. Published Power Off via MQTT."
+
+          - if:
+              condition:
+                and:
+                  - lambda: 'return x > 52.0;'
+                  - lambda: 'return id(tv_is_sleeping);'
+              then:
+                - globals.set:
+                    id: tv_is_sleeping
+                    value: 'false'
+                - mqtt.publish:
+                    topic: frame_tv/power_state
+                    payload: "tv_on"
+                    retain: true
+                - logger.log: "TV Power rose above 52W. Published Power On via MQTT."
       filters:
         - sliding_window_moving_average:
             window_size: 5
@@ -159,6 +204,8 @@ sensor:
             - 434.2469 -> 189.5000
         - lambda: if (x < 1.5600) return 0; else return (x - 1.5600);
 
+
+              
 # binary_sensor:
 #   - platform: template
 #     name: "Confirmed Art Mode"
