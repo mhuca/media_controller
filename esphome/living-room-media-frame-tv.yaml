@@ -174,7 +174,7 @@ sensor:
                     id: tv_is_sleeping
                     value: 'true'
                 - mqtt.publish:
-                    topic: frame_tv/power_state
+                    topic: home/living_room/frame_tv/power_state
                     payload: "tv_off"
                     retain: true
                 - logger.log: "TV Power dropped below 50W. Published Power Off via MQTT."
@@ -189,7 +189,7 @@ sensor:
                     id: tv_is_sleeping
                     value: 'false'
                 - mqtt.publish:
-                    topic: frame_tv/power_state
+                    topic: home/living_room/frame_tv/power_state
                     payload: "tv_on"
                     retain: true
                 - logger.log: "TV Power rose above 52W. Published Power On via MQTT."
