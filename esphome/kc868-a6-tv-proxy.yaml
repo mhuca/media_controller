@@ -80,7 +80,7 @@ mqtt:
         # Step A: Save current source ONLY IF not already tv_off
         - if:
             condition:
-              lambda: 'return id(tv_active_source) != "tv_off";'
+              lambda: 'if (id(tv_active_source).state) != "tv_off" return true; else false'
             then:
               - globals.set:
                   id: previous_tv_source
@@ -88,7 +88,7 @@ mqtt:
         # Step B: Passively set states in ESPHome memory
         - select.set:
             id: tv_active_source
-            option: '"tv_off"'
+            option: "tv_off"
         - binary_sensor.template.publish:
             id: tv_art_mode_sensor
             state: OFF
