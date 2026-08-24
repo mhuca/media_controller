@@ -75,7 +75,7 @@ mqtt:
   on_message:
     # --- EVENT 1: TV Auto-Slept (<10W) ---
     - topic: home/living_room/frame_tv/power_state
-      payload: "tv_off"
+      payload: '"tv_off"'
       then:
         # Step A: Save current source ONLY IF not already tv_off
         - if:
@@ -88,7 +88,7 @@ mqtt:
         # Step B: Passively set states in ESPHome memory
         - select.set:
             id: tv_active_source
-            option: "tv_off"
+            option: '"tv_off"'
         - binary_sensor.template.publish:
             id: tv_art_mode_sensor
             state: OFF
