@@ -361,7 +361,7 @@ select:
               bytes[2] = 10; bytes[3] = 0; bytes[4] = 5; bytes[5] = 2; bytes[6] = 197;
             } else if (x == "hdmi4") {
               bytes[2] = 10; bytes[3] = 0; bytes[4] = 5; bytes[5] = 3; bytes[6] = 196;
-            } else if (x == "art" and id(tv_art_mode_sensor).state != false ) {
+            } else if (x == "art" && id(tv_art_mode_sensor).state != false ) {
               bytes[2] = 13; bytes[3] = 0; bytes[4] = 0; bytes[5] = 2; bytes[6] = 199;
             } else {
               return;
