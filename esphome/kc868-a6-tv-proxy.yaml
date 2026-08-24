@@ -80,11 +80,11 @@ mqtt:
         # Step A: Save current source ONLY IF not already tv_off
         - if:
             condition:
-              lambda: 'return id(tv_active_source).state != "tv_off";'
+              lambda: 'return id(tv_active_source) != "tv_off";'
             then:
               - globals.set:
                   id: previous_tv_source
-                  value: !lambda 'return id(tv_active_source).state;'
+                  value: !lambda 'return id(tv_active_source);'
         # Step B: Passively set states in ESPHome memory
         - select.set:
             id: tv_active_source
