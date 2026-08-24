@@ -84,7 +84,7 @@ mqtt:
             then:
               - globals.set:
                   id: previous_tv_source
-                  value: !lambda 'return id(tv_active_source);'
+                  value: !lambda 'return id(tv_active_source).current_option();'
         # Step B: Passively set states in ESPHome memory
         - select.set:
             id: tv_active_source
