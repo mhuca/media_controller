@@ -67,7 +67,7 @@ uart:
 globals:
   - id: previous_tv_source
     type: std::string
-    initial_value: 'art'
+    initial_value: '"art"'
 
     
 mqtt:
