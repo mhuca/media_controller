@@ -63,6 +63,42 @@ uart:
     baud_rate: 9600
     stop_bits: 1
 
+    
+globals:
+  - id: previous_tv_source
+    type: std::string
+    initial_value: '"Art Mode"'
+
+    
+mqtt:
+  broker: 10.0.168.36
+  on_message:
+    # --- EVENT 1: TV Auto-Slept (<10W) ---
+    - topic: home/living_room/frame_tv/power_state
+      payload: 'tv_off'
+      then:
+        - lambda: |-
+            // Only capture state if we aren't ALREADY marked as Power Off
+            if (id(tv_active_source).state != "tv_off") {
+              id(previous_tv_source) = id(tv_active_source).state;
+              ESP_LOGI("main", "TV Auto-Slept! Saved previous state: %s", id(previous_tv_source).c_str());
+            }
+            // Passive update (No UART TX)
+            id(tv_active_source).publish_state("tv_off");
+            id(tv_art_mode_sensor).publish_state(false);
+
+    # --- EVENT 2: TV Auto-Woke (>10W) ---
+    - topic: home/living_room/frame_tv/power_state
+      payload: 'tv_on'
+      then:
+        - lambda: |-
+            ESP_LOGI("main", "TV Auto-Woke! Restoring state: %s", id(previous_tv_source).c_str());
+            
+            // Passive restore (No UART TX)
+            std::string restored = id(previous_tv_source);
+            id(tv_active_source).publish_state(restored);
+            id(tv_art_mode_sensor).publish_state(restored == "art");
+
 api:
   actions:
     - action: send_tv_command
