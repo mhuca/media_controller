@@ -77,27 +77,45 @@ mqtt:
     - topic: home/living_room/frame_tv/power_state
       payload: 'tv_off'
       then:
-        - lambda: |-
-            // Only capture state if we aren't ALREADY marked as Power Off
-            if (id(tv_active_source).state != "tv_off") {
-              id(previous_tv_source) = id(tv_active_source).state;
-              ESP_LOGI("main", "TV Auto-Slept! Saved previous state: %s", id(previous_tv_source).c_str());
-            }
-            // Passive update (No UART TX)
-            id(tv_active_source).publish_state("tv_off");
-            id(tv_art_mode_sensor).publish_state(false);
+        # Step A: Save current source ONLY IF not already tv_off
+        - if:
+            condition:
+              lambda: 'return id(tv_active_source).state != "tv_off";'
+            then:
+              - globals.set:
+                  id: previous_tv_source
+                  value: !lambda 'return id(tv_active_source).state;'
+        # Step B: Passively set states in ESPHome memory
+        - select.set:
+            id: tv_active_source
+            option: "tv_off"
+        - binary_sensor.template.publish:
+            id: tv_art_mode_sensor
+            state: OFF
+        - logger.log: "TV Auto-Slept: State updated to tv_off passively."
 
     # --- EVENT 2: TV Auto-Woke (>10W) ---
     - topic: home/living_room/frame_tv/power_state
       payload: 'tv_on'
       then:
-        - lambda: |-
-            ESP_LOGI("main", "TV Auto-Woke! Restoring state: %s", id(previous_tv_source).c_str());
-            
-            // Passive restore (No UART TX)
-            std::string restored = id(previous_tv_source);
-            id(tv_active_source).publish_state(restored);
-            id(tv_art_mode_sensor).publish_state(restored == "art");
+        # Step A: Restore select entity from global variable
+        - select.set:
+            id: tv_active_source
+            option: !lambda 'return id(previous_tv_source);'
+        
+        # Step B: Update binary sensor based on restored state
+        - if:
+            condition:
+              lambda: 'return id(previous_tv_source) == "art";'
+            then:
+              - binary_sensor.template.publish:
+                  id: tv_art_mode_sensor
+                  state: ON
+            else:
+              - binary_sensor.template.publish:
+                  id: tv_art_mode_sensor
+                  state: OFF
+        - logger.log: "TV Auto-Woke: Restored previous source state."
 
 api:
   actions:
