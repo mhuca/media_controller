@@ -139,7 +139,7 @@ mqtt:
                   option: id(previous_tv_source)
               - globals.set:
                   id: previous_tv_source
-                  value: 'art'
+                  value: '"art"'
         - logger.log: "Art Mode: Off via Node-RED monitoring"
           
     - topic: home/living_room/frame_tv/art_mode
