@@ -349,10 +349,16 @@ select:
         - lambda: |-
             uint8_t bytes[7] = {8, 34, 0, 0, 0, 0, 0};
 
+            if (id(tv_active_source).current_option() == "tv_off" && x != "tv_off") {
+              // Call TV On 
+              bytes[2] = 0;  bytes[3] = 0; bytes[4] = 0; bytes[5] = 2; bytes[6] = 212;
+              
+              // Transmit array directly over the un-bugged TX bus
+              id(rs232_tx).write_array(bytes, 7);
+            }
+            
             if (x == "tv_off") {
               bytes[2] = 0;  bytes[3] = 0; bytes[4] = 0; bytes[5] = 0; bytes[6] = 214;
-            } else if (x == "tv_on") {
-              bytes[2] = 0;  bytes[3] = 0; bytes[4] = 0; bytes[5] = 2; bytes[6] = 212;
             } else if (x == "hdmi1") {
               bytes[2] = 10; bytes[3] = 0; bytes[4] = 5; bytes[5] = 0; bytes[6] = 199;
             } else if (x == "hdmi2") {
@@ -363,8 +369,6 @@ select:
               bytes[2] = 10; bytes[3] = 0; bytes[4] = 5; bytes[5] = 3; bytes[6] = 196;
             } else if (x == "art" && !id(tv_art_mode_sensor).state ) {
               bytes[2] = 13; bytes[3] = 0; bytes[4] = 0; bytes[5] = 2; bytes[6] = 199;
-            } else if (x == "art" && id(tv_active_source).current_option() == "tv_off") {
-              bytes[2] = 0;  bytes[3] = 0; bytes[4] = 0; bytes[5] = 2; bytes[6] = 212;
             } else {
               return;
             }
