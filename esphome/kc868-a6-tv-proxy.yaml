@@ -100,29 +100,29 @@ mqtt:
             state: OFF
         - logger.log: "TV Auto-Slept: State updated to tv_off passively."
 
-    # # --- EVENT 2: TV Auto-Woke (>10W) ---
-    # - topic: home/living_room/frame_tv/power_state
-    #   payload: "tv_on"
-    #   then:
+    # --- EVENT 2: TV Auto-Woke (>10W) ---
+    - topic: home/living_room/frame_tv/power_state
+      payload: "tv_on"
+      then:
         # Step A: Restore select entity from global variable
-        # - select.set:
-        #     id: tv_active_source
-        #     option: 'art'
-        #     # option: !lambda 'return id(previous_tv_source);'
+        - select.set:
+            id: tv_active_source
+            # option: 'art'
+            option: !lambda 'return id(previous_tv_source);'
         
         # Step B: Update binary sensor based on restored state
-        # - if:
-        #     condition:
-        #       lambda: 'return id(previous_tv_source) == "art";'
-        #     then:
-        #       - binary_sensor.template.publish:
-        #           id: tv_art_mode_sensor
-        #           state: ON
-        #     else:
-        #       - binary_sensor.template.publish:
-        #           id: tv_art_mode_sensor
-        #           state: OFF
-        # - logger.log: "TV Auto-Woke: Restored previous source state."
+        - if:
+            condition:
+              lambda: 'return id(previous_tv_source) == "art";'
+            then:
+              - binary_sensor.template.publish:
+                  id: tv_art_mode_sensor
+                  state: ON
+            else:
+              - binary_sensor.template.publish:
+                  id: tv_art_mode_sensor
+                  state: OFF
+        - logger.log: "TV Auto-Woke: Restored previous source state."
 
 api:
   actions:
