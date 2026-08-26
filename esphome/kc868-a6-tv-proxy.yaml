@@ -136,10 +136,10 @@ mqtt:
             then:
               - select.set:
                   id: tv_active_source
-                  option: id(previous_tv_source)
-              - globals.set:
-                  id: previous_tv_source
-                  value: '"art"'
+                  option: !lambda 'return id(previous_tv_source);'
+              # - globals.set:
+              #     id: previous_tv_source
+              #     value: '"art"'
         - logger.log: "Art Mode: Off via Node-RED monitoring"
           
     - topic: home/living_room/frame_tv/art_mode
@@ -155,9 +155,9 @@ mqtt:
               - globals.set:
                   id: previous_tv_source
                   value: !lambda 'return id(tv_active_source).current_option();'
-              - select.set_index:
+              - select.set:
                   id: tv_active_source
-                  index: 6
+                  option: "art"
               
         - logger.log: "Art Mode: On via Node-RED monitoring"
 api:
@@ -183,11 +183,20 @@ api:
         # Synchronize ESPHome state select based on b3 / b6 byte values
         - lambda: |-
             if (b3 == 10 && b5 == 5) {
-              if (b6 == 0) id(tv_active_source).publish_state("hdmi1");
-              else if (b6 == 1) id(tv_active_source).publish_state("hdmi2");
-              else if (b6 == 2) id(tv_active_source).publish_state("hdmi3");
-              else if (b6 == 3) id(tv_active_source).publish_state("hdmi4");
-              id(tv_art_mode_sensor).publish_state(false);
+              std::string new_source = "";
+              if (b6 == 0) new_source = "hdmi1";
+              else if (b6 == 1) new_source = "hdmi2";
+              else if (b6 == 2) new_source = "hdmi3";
+              else if (b6 == 3) new_source = "hdmi4";
+        
+              if (!new_source.empty()) {
+                // Only preserve previous source if transitioning FROM non-off/non-art states
+                if (id(tv_active_source).current_option() != "art" && id(tv_active_source).current_option() != "tv_off") {
+                  id(previous_tv_source) = id(tv_active_source).current_option();
+                }
+                id(tv_active_source).publish_state(new_source);
+                id(tv_art_mode_sensor).publish_state(false);
+              }
             } else if (b3 == 0 && b6 == 0) {
               id(tv_active_source).publish_state("tv_off");
               id(tv_art_mode_sensor).publish_state(false);
@@ -195,6 +204,9 @@ api:
               id(tv_active_source).publish_state("tv_on");
               id(tv_art_mode_sensor).publish_state(false);
             } else if (b3 == 13 && b6 == 2 && !id(tv_art_mode_sensor).state) {
+              if (id(tv_active_source).current_option() != "art" && id(tv_active_source).current_option() != "tv_off") {
+                id(previous_tv_source) = id(tv_active_source).current_option();
+              }
               id(tv_active_source).publish_state("art");
               id(tv_art_mode_sensor).publish_state(true);
             }
@@ -403,7 +415,7 @@ select:
               bytes[2] = 10; bytes[3] = 0; bytes[4] = 5; bytes[5] = 2; bytes[6] = 197;
             } else if (x == "hdmi4") {
               bytes[2] = 10; bytes[3] = 0; bytes[4] = 5; bytes[5] = 3; bytes[6] = 196;
-            } else if (x == "art" && !id(tv_art_mode_sensor).state ) {
+            } else if (x == "art") {
               bytes[2] = 13; bytes[3] = 0; bytes[4] = 0; bytes[5] = 2; bytes[6] = 199;
             } else {
               return;
