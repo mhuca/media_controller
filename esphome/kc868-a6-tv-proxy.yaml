@@ -155,9 +155,9 @@ mqtt:
               - globals.set:
                   id: previous_tv_source
                   value: !lambda 'return id(tv_active_source).current_option();'
-              - select.set:
+              - select.set_index:
                   id: tv_active_source
-                  option: 'art'
+                  index: 6
               
         - logger.log: "Art Mode: On via Node-RED monitoring"
 api:
