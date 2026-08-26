@@ -124,6 +124,21 @@ mqtt:
                   state: OFF
         - logger.log: "TV Auto-Woke: Restored previous source state."
 
+    - topic: home/living_room/frame_tv/art_mode
+      payload: "OFF"
+      then:
+        - binary_sensor.template.publish:
+            id: tv_art_mode_sensor
+            state: OFF
+        - logger.log: "Art Mode: Off via Node-RED monitoring"
+          
+    - topic: home/living_room/frame_tv/art_mode
+      payload: "ON"
+      then:
+        - binary_sensor.template.publish:
+            id: tv_art_mode_sensor
+            state: ON
+        - logger.log: "Art Mode: On via Node-RED monitoring"
 api:
   actions:
     - action: send_tv_command
