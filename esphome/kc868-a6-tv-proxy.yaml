@@ -130,6 +130,16 @@ mqtt:
         - binary_sensor.template.publish:
             id: tv_art_mode_sensor
             state: OFF
+        - if:
+            condition:
+              lambda: 'return id(tv_active_source).current_option() == "art" ;'
+            then:
+              - select.set:
+                  id: tv_active_source
+                  option: id(previous_tv_source)
+              - globals.set:
+                  id: previous_tv_source
+                  value: "art"
         - logger.log: "Art Mode: Off via Node-RED monitoring"
           
     - topic: home/living_room/frame_tv/art_mode
@@ -138,6 +148,17 @@ mqtt:
         - binary_sensor.template.publish:
             id: tv_art_mode_sensor
             state: ON
+        - if:
+            condition:
+              lambda: 'return id(tv_active_source).current_option() != "art" ;'
+            then:
+              - globals.set:
+                  id: previous_tv_source
+                  value: !lambda 'return id(tv_active_source).current_option();'
+              - select.set:
+                  id: tv_active_source
+                  option: "art"
+              
         - logger.log: "Art Mode: On via Node-RED monitoring"
 api:
   actions:
