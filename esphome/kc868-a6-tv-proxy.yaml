@@ -401,8 +401,14 @@ select:
               // Call TV On 
               bytes[2] = 0;  bytes[3] = 0; bytes[4] = 0; bytes[5] = 2; bytes[6] = 212;
               
-              // Transmit array directly over the un-bugged TX bus
-              id(rs232_tx).write_array(bytes, 7);
+              // 1. Queue 7 bytes into the UART buffer
+              id(rs232_tx).write_array(bytes, 7); 
+              
+              // 2. Pause code execution right here until the UART hardware physically sends all 7 bytes out GPIO17
+              id(rs232_tx).flush(); 
+              
+              // 3. NOW start the 200ms rest period so the Samsung TV hardware has time to process the power state
+              delay(200);
             }
             
             if (x == "tv_off") {
