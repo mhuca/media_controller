@@ -162,7 +162,7 @@ mqtt:
         - logger.log: "Art Mode: On via Node-RED monitoring"
 api:
   actions:
-    - action: send_tv_command
+    - action: send_command
       variables:
         b1: int
         b2: int
@@ -432,3 +432,11 @@ select:
             
             // Transmit array directly over the un-bugged TX bus
             id(rs232_tx).write_array(bytes, 7);
+text_sensor:
+  - platform: template
+    name: "Previous TV Source"
+    id: tv_previous_source_sensor
+    icon: "mdi:history"
+    entity_category: "diagnostic"
+    lambda: |-
+      return id(previous_tv_source);
