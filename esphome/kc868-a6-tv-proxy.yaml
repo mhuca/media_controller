@@ -159,21 +159,22 @@ mqtt:
         - binary_sensor.template.publish:
             id: tv_art_mode_sensor
             state: ON
-        - if:
-            condition:
-              # Only treat as external Art Mode activation if NOT already on HDMI or switching sources
-              lambda: |-
-                std::string cur = id(tv_active_source).current_option();
-                bool is_hdmi = (cur == "hdmi1" || cur == "hdmi2" || cur == "hdmi3" || cur == "hdmi4");
-                return (cur != "art" && !is_hdmi);
-            then:
-              - globals.set:
-                  id: previous_tv_source
-                  value: !lambda 'return id(tv_active_source).current_option();'
-              - lambda: 'id(tv_active_source).publish_state("art");'
-              - logger.log: "Art Mode: External activation detected — saved state & updated source."
-            else:
-              - logger.log: "Art Mode: ON telemetry received (ignored select state override because HDMI is active)."
+        - lambda: 'id(tv_active_source).publish_state("art");'
+        # - if:
+        #     condition:
+        #       # Only treat as external Art Mode activation if NOT already on HDMI or switching sources
+        #       lambda: |-
+        #         std::string cur = id(tv_active_source).current_option();
+        #         bool is_hdmi = (cur == "hdmi1" || cur == "hdmi2" || cur == "hdmi3" || cur == "hdmi4");
+        #         return (cur != "art" && !is_hdmi);
+        #     then:
+        #       - globals.set:
+        #           id: previous_tv_source
+        #           value: !lambda 'return id(tv_active_source).current_option();'
+              
+        #       - logger.log: "Art Mode: External activation detected — saved state & updated source."
+        #     else:
+        #       - logger.log: "Art Mode: ON telemetry received (ignored select state override because HDMI is active)."
 api:
   actions:
     - action: send_command
