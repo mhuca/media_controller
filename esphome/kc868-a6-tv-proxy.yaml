@@ -404,10 +404,6 @@ select:
         - lambda: |-
             uint8_t bytes[7] = {8, 34, 0, 0, 0, 0, 0};
             
-            if (x == "hdmi1" || x == "hdmi2" || x == "hdmi3" || x == "hdmi4") {
-              id(previous_tv_source) = id(tv_active_source).current_option();
-              id(tv_active_source).publish_state(x);
-            }
               
             if (id(tv_active_source).current_option() == "tv_off" && x != "tv_off") {
             
@@ -422,6 +418,11 @@ select:
               
               // 3. NOW start the 200ms rest period so the Samsung TV hardware has time to process the power state
               delay(200);
+            }
+            
+            if (x == "hdmi1" || x == "hdmi2" || x == "hdmi3" || x == "hdmi4") {
+              id(previous_tv_source) = id(tv_active_source).current_option();
+              id(tv_active_source).publish_state(x);
             }
             
             if (x == "tv_off") {
