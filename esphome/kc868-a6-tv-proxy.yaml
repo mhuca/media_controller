@@ -59,7 +59,7 @@ uart:
         delimiter: "\r"
       sequence:
         - lambda: |-
-            ESP_LOGD("exlink_raw", "Received bytes: %s", esphome::hexencode(bytes).c_str());
+            ESP_LOGD("exlink_raw", "Received bytes: %s", format_hex_pretty(bytes).c_str());
 
             
 serial_proxy:
