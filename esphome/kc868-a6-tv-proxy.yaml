@@ -105,31 +105,7 @@ uart:
                 ESP_LOGI("exlink_parser", "Confirmed Active Source: HDMI 4");
               }
             }
-      # direction: RX    # Only process inbound bytes from the TV
-      # dummy_receiver: false
-   
-        # [12:56:19.627][D][main:713]: >>> ESPHome TV Source Selected: hdmi2
-        # [12:56:19.632][D][exlink_raw:063]: Received bytes: 08.22.00.00.00.02.D4 (7)
-        # [12:56:19.848][D][exlink_raw:063]: Received bytes: 08.22.0A.00.05.01.C6 (7)
-        # [12:56:19.848][I][exlink_parser:075]: Confirmed Active Source: HDMI 2
-        # [13:09:33.539][D][main:733]: >>> ESPHome TV Source Selected: hdmi2
-        # [13:09:33.542][D][exlink_raw:063]: Received bytes: 08.22.0A.00.05.01.C6 (7)
-        # [13:09:33.548][I][exlink_parser:089]: Confirmed Active Source: HDMI 2
-        # [13:09:33.643][S][select]: 'Active Source' >> hdmi2
-        # [13:09:33.964][D][main:176]: Art Mode: OFF confirmed via MQTT
-        # [13:09:33.969][D][main:179]: >>> Current Active Source: hdmi2 | Previous Stored Source: art
-        # [13:09:34.077][S][binary_sensor]: 'Art Mode' >> OFF
-        # [13:09:47.059][D][main:733]: >>> ESPHome TV Source Selected: hdmi1
-        # [13:09:47.065][D][exlink_raw:063]: Received bytes: 08.22.0A.00.05.00.C7 (7)
-        # [13:09:47.067][I][exlink_parser:083]: Confirmed Active Source: HDMI 1
-        # [13:09:47.163][S][select]: 'Active Source' >> hdmi1
-        # [13:10:01.196][D][main:733]: >>> ESPHome TV Source Selected: tv_off
-        # [13:10:01.201][D][exlink_raw:063]: Received bytes: 08.22.00.00.00.00.D6 (7)
-        # [13:10:02.170][D][main:144]: TV Auto-Slept: State updated to tv_off passively.
-        # [13:10:02.268][S][select]: 'Active Source' >> tv_off
-        # [13:10:02.271][D][main:176]: Art Mode: OFF confirmed via MQTT
-        # [13:10:02.274][D][main:179]: >>> Current Active Source: tv_off | Previous Stored Source: hdmi2      
-            
+
 serial_proxy:
   - id: device_serial
     uart_id: rs232
@@ -144,77 +120,7 @@ globals:
     type: std::string
     initial_value: '"art"'
 
-    
-# mqtt:
-#   broker: 10.0.168.36
-#   port: 1883
-#   username: !secret mqtt_user
-#   password: !secret mqtt_password
-#   keepalive: 15s
-#   discovery: false  # <--- DISABLE AUTO-DISCOVERY (PREVENTS DUPLICATE HA ENTITIES)
-#   discovery_prefix: "dummy"
-#   on_message:
-#     # --- EVENT 1: TV Auto-Slept (<10W) ---
-#     - topic: home/living_room/frame_tv/power_state
-#       payload: 'tv_off'
-#       then:
-#         - lambda: 'id(tv_active_source).publish_state("tv_off");'
-#         - logger.log: "TV Auto-Slept: State updated to tv_off passively."
-#         # - if:
-#         #     condition:
-#         #       lambda: 'return id(tv_active_source).current_option() != "tv_off";'
-#         #     then:
-#         #       - globals.set:
-#         #           id: previous_tv_source
-#         #           value: !lambda 'return id(tv_active_source).current_option();'
-
-#     # --- EVENT 2: TV Auto-Woke (>10W) ---
-#     - topic: home/living_room/frame_tv/power_state
-#       payload: "tv_on"
-#       then:
-#         - if:
-#             condition:
-#               lambda: 'return id(tv_active_source).current_option() == "tv_off";'
-#             then:
-#               - lambda: 'id(tv_active_source).publish_state( id(previous_tv_source));'
-#               - logger.log: "TV Auto-Woke: Restored previous source state."
-
-# # --- EVENT 3: Art Mode OFF Confirmation ---
-#     - topic: home/living_room/frame_tv/art_mode
-#       payload: "OFF"
-#       then:
-#         - binary_sensor.template.publish:
-#             id: tv_art_mode_sensor
-#             state: OFF
-#         - logger.log: "Art Mode: OFF confirmed via MQTT"
-#         - logger.log:
-#             format: ">>> Current Active Source: %s | Previous Stored Source: %s"
-#             args: [ 'id(tv_active_source).current_option().c_str()', 'id(previous_tv_source).c_str()' ]
-
-#     # --- EVENT 4: Art Mode ON Confirmation ---
-#     - topic: home/living_room/frame_tv/art_mode
-#       payload: "ON"
-#       then:
-#         - binary_sensor.template.publish:
-#             id: tv_art_mode_sensor
-#             state: ON
-#         - lambda: 'id(tv_active_source).publish_state("art");'
-#         - lambda: 'id(tv_power_sensor).publish_state("ON");'
-#         # - if:
-#         #     condition:
-#         #       # Only treat as external Art Mode activation if NOT already on HDMI or switching sources
-#         #       lambda: |-
-#         #         std::string cur = id(tv_active_source).current_option();
-#         #         bool is_hdmi = (cur == "hdmi1" || cur == "hdmi2" || cur == "hdmi3" || cur == "hdmi4");
-#         #         return (cur != "art" && !is_hdmi);
-#         #     then:
-#         #       - globals.set:
-#         #           id: previous_tv_source
-#         #           value: !lambda 'return id(tv_active_source).current_option();'
-              
-#         #       - logger.log: "Art Mode: External activation detected — saved state & updated source."
-#         #     else:
-#        #       - logger.log: "Art Mode: ON telemetry received (ignored select state override because HDMI is active)."
+   
 api:
   actions:
     - action: set_power_state
@@ -271,38 +177,6 @@ api:
             id: rs232
             data: !lambda |-
               return {(uint8_t)b1, (uint8_t)b2, (uint8_t)b3, (uint8_t)b4, (uint8_t)b5, (uint8_t)b6, (uint8_t)b7};
-        # Synchronize ESPHome state select based on b3 / b6 byte values
-        # - lambda: |-
-        #     if (b3 == 10 && b5 == 5) {
-        #       std::string new_source = "";
-        #       if (b6 == 0) new_source = "hdmi1";
-        #       else if (b6 == 1) new_source = "hdmi2";
-        #       else if (b6 == 2) new_source = "hdmi3";
-        #       else if (b6 == 3) new_source = "hdmi4";
-        
-        #       if (!new_source.empty()) {
-        #         // Only preserve previous source if transitioning FROM non-off/non-art states
-        #         if (id(tv_active_source).current_option() != "art" && id(tv_active_source).current_option() != "tv_off") {
-        #           id(previous_tv_source) = id(tv_active_source).current_option();
-        #         }
-        #         id(tv_active_source).publish_state(new_source);
-        #         // id(tv_art_mode_sensor).publish_state(false);
-        #       }
-        #     // } else if (b3 == 0 && b6 == 0) {
-        #       // id(tv_active_source).publish_state("tv_off");
-        #       // id(tv_art_mode_sensor).publish_state(false);
-        #     // } else if (b3 == 0 && b6 == 2) {
-        #       // id(tv_active_source).publish_state("tv_on");
-        #       // id(tv_art_mode_sensor).publish_state(false);
-        #     // } else if (b3 == 13 && b6 == 2 && !id(tv_art_mode_sensor).state) {
-        #       // if (id(tv_active_source).current_option() != "art" && id(tv_active_source).current_option() != "tv_off") {
-        #         // id(previous_tv_source) = id(tv_active_source).current_option();
-        #       // }
-        #       // id(tv_active_source).publish_state("art");
-        #       // id(tv_art_mode_sensor).publish_state(true);
-        #     }
-
-            
 
             
 time:
@@ -319,15 +193,12 @@ captive_portal:
   # This creates a fallback access point if Wi-Fi connection fails
    
 
-
 # Enable logging over wireless, since USB serial might conflict during testing
 logger:
   level: DEBUG
   baud_rate: 0 
 
 # Basic Config
-
-
 
 spi:
   clk_pin: GPIO18
@@ -347,19 +218,6 @@ pcf8574:
   - id: outputs
     address: 0x24
 
-# time:
-#   - platform: ds1307
-#     id: rtc_time
-# interval:
-#   - interval: 15s
-#     then:
-#       - lambda: |-
-#           // Only query if we aren't currently waiting on a source command execution
-#           // Send 7-byte Source Status Query frame over RS-232
-#           const uint8_t QUERY_POWER[] = {0x08, 0x22, 0x00, 0x00, 0x00, 0x00, 0x00};
-#           id(rs232).write_array(QUERY_POWER, sizeof(QUERY_POWER));
-#           const uint8_t QUERY_SOURCE[] = {0x08, 0x22, 0x0A, 0x00, 0x00, 0x00, 0xD4};
-#           id(rs232).write_array(QUERY_SOURCE, sizeof(QUERY_SOURCE));
           
 binary_sensor:
   - platform: template
@@ -367,7 +225,6 @@ binary_sensor:
     id: tv_art_mode_sensor
     device_class: power
     icon: "mdi:panorama-outline"
-
     
   - platform: template
     name: "Power State"
@@ -538,97 +395,3 @@ select:
 
             id(rs232).write_array(bytes, 7);
 
-        # 4. Exception handling: Optimistically publish state ONLY for HDMI targets
-        # - if:
-        #     condition:
-        #       lambda: 'return (x == "hdmi1" || x == "hdmi2" || x == "hdmi3" || x == "hdmi4");'
-        #     then:
-        #       - lambda: 'id(tv_active_source).publish_state(x);'
-      
-# select:
-#   - platform: template
-#     name: "Active Source"
-#     id: tv_active_source
-#     icon: "mdi:hdmi-port"
-#     optimistic: false
-#     initial_option: "tv_on"
-#     restore_value: true
-#     options:
-#       - "tv_off"
-#       - "tv_on"
-#       - "hdmi1"
-#       - "hdmi2"
-#       - "hdmi3"
-#       - "hdmi4"
-#       - "art"
-#     set_action:
-#       then:
-#         - logger.log:
-#             format: ">>> ESPHome TV Source Selected: %s"
-#             args: ["x.c_str()"]
-#         - lambda: |-
-#             uint8_t bytes[7] = {8, 34, 0, 0, 0, 0, 0};
-            
-              
-#             if (id(tv_active_source).current_option() == "tv_off" && x != "tv_off") {
-            
-#               // Call TV On 
-#               bytes[2] = 0;  bytes[3] = 0; bytes[4] = 0; bytes[5] = 2; bytes[6] = 212;
-              
-#               // 1. Queue 7 bytes into the UART buffer
-#               id(rs232_tx).write_array(bytes, 7); 
-              
-#               // 2. Pause code execution right here until the UART hardware physically sends all 7 bytes out GPIO17
-#               id(rs232_tx).flush(); 
-              
-#               // 3. NOW start the 200ms rest period so the Samsung TV hardware has time to process the power state
-#               //delay(200);
-#             }
-            
-#             // if (x == "hdmi1" || x == "hdmi2" || x == "hdmi3" || x == "hdmi4") {
-#               // id(previous_tv_source) = id(tv_active_source).current_option();
-#               // id(tv_active_source).publish_state(x);
-#             // }
-#         - lambda: |-
-#             uint8_t bytes[7] = {8, 34, 0, 0, 0, 0, 0};
-            
-#             if (x == "tv_off") {
-#               bytes[2] = 0;  bytes[3] = 0; bytes[4] = 0; bytes[5] = 0; bytes[6] = 214;
-#             } else if (x == "hdmi1") {
-#               bytes[2] = 10; bytes[3] = 0; bytes[4] = 5; bytes[5] = 0; bytes[6] = 199;
-#             } else if (x == "hdmi2") {
-#               bytes[2] = 10; bytes[3] = 0; bytes[4] = 5; bytes[5] = 1; bytes[6] = 198;
-#             } else if (x == "hdmi3") {
-#               bytes[2] = 10; bytes[3] = 0; bytes[4] = 5; bytes[5] = 2; bytes[6] = 197;
-#             } else if (x == "hdmi4") {
-#               bytes[2] = 10; bytes[3] = 0; bytes[4] = 5; bytes[5] = 3; bytes[6] = 196;
-#             } else if (x == "art") {
-#               bytes[2] = 13; bytes[3] = 0; bytes[4] = 0; bytes[5] = 2; bytes[6] = 199;
-#             } else {
-#               return;
-#             }
-#             // Publish Art Mode boolean truth without touching select behavior
-#             // id(tv_art_mode_sensor).publish_state(x == "art");
-
-            
-#             // Transmit array directly over the un-bugged TX bus
-#             id(rs232_tx).write_array(bytes, 7);
-#         - if:
-#             condition:
-#               lambda: 'return (x == "hdmi1" || x == "hdmi2" || x == "hdmi3" || x == "hdmi4") ;'
-#             then:
-#               - globals.set:
-#                   id: previous_tv_source
-#                   value: !lambda 'return id(tv_active_source).current_option();'
-#               - select.set:
-#                   id: tv_active_source
-#                   option: !lambda 'return x.c_str();'
-
-# text_sensor:
-#   - platform: template
-#     name: "Previous TV Source"
-#     id: tv_previous_source_sensor
-#     icon: "mdi:history"
-#     entity_category: "diagnostic"
-#     lambda: |-
-#       return id(previous_tv_source);
