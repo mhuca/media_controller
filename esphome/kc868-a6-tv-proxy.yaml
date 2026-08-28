@@ -446,7 +446,16 @@ select:
             
             // Transmit array directly over the un-bugged TX bus
             id(rs232_tx).write_array(bytes, 7);
-
+        - if:
+            condition:
+              lambda: 'return (x == "hdmi1" || x == "hdmi2" || x == "hdmi3" || x == "hdmi4") ;'
+            then:
+              - globals.set:
+                  id: previous_tv_source
+                  value: !lambda 'return id(tv_active_source).current_option();'
+              - select.set:
+                  id: tv_active_source
+                  option: 'retrun x.c_str()'
 
 # text_sensor:
 #   - platform: template
