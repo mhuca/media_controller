@@ -231,6 +231,8 @@ api:
                   id: tv_art_mode_sensor
                   state: false
               - lambda: id(tv_active_source).publish_state("tv_off");
+            else: 
+              - lambda: 'id(tv_active_source).publish_state(id(last_tv_source));'
     - action: set_art_mode_state
       variables:
         to_state: bool
