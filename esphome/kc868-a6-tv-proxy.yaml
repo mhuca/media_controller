@@ -195,20 +195,20 @@ api:
                   id(previous_tv_source) = id(tv_active_source).current_option();
                 }
                 id(tv_active_source).publish_state(new_source);
-                id(tv_art_mode_sensor).publish_state(false);
+                // id(tv_art_mode_sensor).publish_state(false);
               }
-            } else if (b3 == 0 && b6 == 0) {
-              id(tv_active_source).publish_state("tv_off");
-              id(tv_art_mode_sensor).publish_state(false);
-            } else if (b3 == 0 && b6 == 2) {
-              id(tv_active_source).publish_state("tv_on");
-              id(tv_art_mode_sensor).publish_state(false);
-            } else if (b3 == 13 && b6 == 2 && !id(tv_art_mode_sensor).state) {
-              if (id(tv_active_source).current_option() != "art" && id(tv_active_source).current_option() != "tv_off") {
-                id(previous_tv_source) = id(tv_active_source).current_option();
-              }
-              id(tv_active_source).publish_state("art");
-              id(tv_art_mode_sensor).publish_state(true);
+            // } else if (b3 == 0 && b6 == 0) {
+              // id(tv_active_source).publish_state("tv_off");
+              // id(tv_art_mode_sensor).publish_state(false);
+            // } else if (b3 == 0 && b6 == 2) {
+              // id(tv_active_source).publish_state("tv_on");
+              // id(tv_art_mode_sensor).publish_state(false);
+            // } else if (b3 == 13 && b6 == 2 && !id(tv_art_mode_sensor).state) {
+              // if (id(tv_active_source).current_option() != "art" && id(tv_active_source).current_option() != "tv_off") {
+                // id(previous_tv_source) = id(tv_active_source).current_option();
+              // }
+              // id(tv_active_source).publish_state("art");
+              // id(tv_art_mode_sensor).publish_state(true);
             }
             
 
@@ -427,11 +427,18 @@ select:
               return;
             }
             // Publish Art Mode boolean truth without touching select behavior
-            id(tv_art_mode_sensor).publish_state(x == "art");
+            // id(tv_art_mode_sensor).publish_state(x == "art");
 
             
             // Transmit array directly over the un-bugged TX bus
             id(rs232_tx).write_array(bytes, 7);
+
+            if (x == "hdmi1" || x == "hdmi2" || x == "hdmi3" || x == "hdmi4") {
+              id(previous_tv_source) = id(tv_active_source).state;
+              id(tv_active_source).publish_state(x);
+            }
+
+
 text_sensor:
   - platform: template
     name: "Previous TV Source"
