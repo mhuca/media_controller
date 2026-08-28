@@ -26,14 +26,14 @@ web_server:
 
 captive_portal:
   
-mqtt:
-  broker: 10.0.168.36
-  port: 1883
-  username: !secret mqtt_user
-  password: !secret mqtt_password
-  keepalive: 15s
-  discovery: false  # <--- DISABLE AUTO-DISCOVERY (PREVENTS DUPLICATE HA ENTITIES)
-  discovery_prefix: "dummy"  # Prevents ESPHome from publishing discovery configs entirely
+# mqtt:
+#   broker: 10.0.168.36
+#   port: 1883
+#   username: !secret mqtt_user
+#   password: !secret mqtt_password
+#   keepalive: 15s
+#   discovery: false  # <--- DISABLE AUTO-DISCOVERY (PREVENTS DUPLICATE HA ENTITIES)
+#   discovery_prefix: "dummy"  # Prevents ESPHome from publishing discovery configs entirely
   
 api:
   reboot_timeout: 0s
@@ -82,7 +82,7 @@ ota:
   - platform: esphome
 
 logger:
-  level: DEBUG
+  level: INFO
   baud_rate: 0 
 
 globals:
@@ -156,43 +156,12 @@ sensor:
     cf1_pin: GPIO5
     voltage_divider: 780 
     current_resistor: 0.001
-    change_mode_every: 1 
-    update_interval: 5s       
+    change_mode_every: 5 
+    update_interval: 15s       
     power:
       id: raw_power
       name: "Power"
       unit_of_measurement: W
-      on_value:
-        then:
-          - if:
-              condition:
-                and:
-                  - lambda: 'return x < 50.0;'
-                  - lambda: 'return !id(tv_is_sleeping);'
-              then:
-                - globals.set:
-                    id: tv_is_sleeping
-                    value: 'true'
-                - mqtt.publish:
-                    topic: home/living_room/frame_tv/power_state
-                    payload: "tv_off"
-                    retain: true
-                - logger.log: "TV Power dropped below 50W. Published Power Off via MQTT."
-
-          - if:
-              condition:
-                and:
-                  - lambda: 'return x > 52.0;'
-                  - lambda: 'return id(tv_is_sleeping);'
-              then:
-                - globals.set:
-                    id: tv_is_sleeping
-                    value: 'false'
-                - mqtt.publish:
-                    topic: home/living_room/frame_tv/power_state
-                    payload: "tv_on"
-                    retain: true
-                - logger.log: "TV Power rose above 52W. Published Power On via MQTT."
       filters:
         - sliding_window_moving_average:
             window_size: 5
