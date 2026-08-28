@@ -379,12 +379,12 @@ select:
             then:
               - globals.set:
                   id: previous_tv_source
-                  value: !lambda 'return id(tv_active_source).state;'
+                  value: !lambda 'return id(tv_active_source).current_option();'
 
         # 2. Check if TV is OFF and needs to Wake First
         - if:
             condition:
-              lambda: 'return id(tv_active_source).state == "tv_off" && x != "tv_off";'
+              lambda: 'return id(tv_active_source).current_option() == "tv_off" && x != "tv_off";'
             then:
               - lambda: |-
                   uint8_t pwr_bytes[7] = {8, 34, 0, 0, 0, 2, 212};
