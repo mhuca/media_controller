@@ -391,6 +391,13 @@ select:
 
         # 3. Transmit Target RS-232 Bytes
         - lambda: |-
+            // If target is "art" and Art Mode is ALREADY active, do not write to UART
+            if (x == "art" && id(tv_art_mode_sensor).state) {
+              ESP_LOGI("select", "TV is already in Art Mode — skipping RS-232 transmit.");
+              id(tv_active_source)->publish_state("art");
+              return;
+            }
+            
             uint8_t bytes[7] = {8, 34, 0, 0, 0, 0, 0};
             
             if (x == "tv_off") {
