@@ -455,7 +455,7 @@ select:
                   value: !lambda 'return id(tv_active_source).current_option();'
               - select.set:
                   id: tv_active_source
-                  option: 'retrun x.c_str()'
+                  option: !lambda 'return x.c_str()'
 
 # text_sensor:
 #   - platform: template
