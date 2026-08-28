@@ -420,10 +420,10 @@ select:
               delay(200);
             }
             
-            if (x == "hdmi1" || x == "hdmi2" || x == "hdmi3" || x == "hdmi4") {
-              id(previous_tv_source) = id(tv_active_source).current_option();
-              id(tv_active_source).publish_state(x);
-            }
+            // if (x == "hdmi1" || x == "hdmi2" || x == "hdmi3" || x == "hdmi4") {
+              // id(previous_tv_source) = id(tv_active_source).current_option();
+              // id(tv_active_source).publish_state(x);
+            // }
             
             if (x == "tv_off") {
               bytes[2] = 0;  bytes[3] = 0; bytes[4] = 0; bytes[5] = 0; bytes[6] = 214;
