@@ -86,7 +86,7 @@ uart:
               // Match HDMI 2: 08.22.0A.00.05.01.C6
               else if (bytes[0] == 0x08 && bytes[1] == 0x22 && bytes[2] == 0x0A && bytes[4] == 0x05 && bytes[5] == 0x01) {
                 id(last_tv_source).publish_state("hdmi2");
-                d(tv_active_source).publish_state("hdmi2");
+                id(tv_active_source).publish_state("hdmi2");
                 id(tv_power_sensor).publish_state("ON");
                 ESP_LOGI("exlink_parser", "Confirmed Active Source: HDMI 2");
               }
