@@ -451,11 +451,11 @@ select:
             id(rs232).write_array(bytes, 7);
 
         # 4. Exception handling: Optimistically publish state ONLY for HDMI targets
-        - if:
-            condition:
-              lambda: 'return (x == "hdmi1" || x == "hdmi2" || x == "hdmi3" || x == "hdmi4");'
-            then:
-              - lambda: 'id(tv_active_source).publish_state(x);'
+        # - if:
+        #     condition:
+        #       lambda: 'return (x == "hdmi1" || x == "hdmi2" || x == "hdmi3" || x == "hdmi4");'
+        #     then:
+        #       - lambda: 'id(tv_active_source).publish_state(x);'
       
 # select:
 #   - platform: template
