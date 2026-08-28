@@ -108,7 +108,23 @@ uart:
         # [12:56:19.632][D][exlink_raw:063]: Received bytes: 08.22.00.00.00.02.D4 (7)
         # [12:56:19.848][D][exlink_raw:063]: Received bytes: 08.22.0A.00.05.01.C6 (7)
         # [12:56:19.848][I][exlink_parser:075]: Confirmed Active Source: HDMI 2
-      
+        # [13:09:33.539][D][main:733]: >>> ESPHome TV Source Selected: hdmi2
+        # [13:09:33.542][D][exlink_raw:063]: Received bytes: 08.22.0A.00.05.01.C6 (7)
+        # [13:09:33.548][I][exlink_parser:089]: Confirmed Active Source: HDMI 2
+        # [13:09:33.643][S][select]: 'Active Source' >> hdmi2
+        # [13:09:33.964][D][main:176]: Art Mode: OFF confirmed via MQTT
+        # [13:09:33.969][D][main:179]: >>> Current Active Source: hdmi2 | Previous Stored Source: art
+        # [13:09:34.077][S][binary_sensor]: 'Art Mode' >> OFF
+        # [13:09:47.059][D][main:733]: >>> ESPHome TV Source Selected: hdmi1
+        # [13:09:47.065][D][exlink_raw:063]: Received bytes: 08.22.0A.00.05.00.C7 (7)
+        # [13:09:47.067][I][exlink_parser:083]: Confirmed Active Source: HDMI 1
+        # [13:09:47.163][S][select]: 'Active Source' >> hdmi1
+        # [13:10:01.196][D][main:733]: >>> ESPHome TV Source Selected: tv_off
+        # [13:10:01.201][D][exlink_raw:063]: Received bytes: 08.22.00.00.00.00.D6 (7)
+        # [13:10:02.170][D][main:144]: TV Auto-Slept: State updated to tv_off passively.
+        # [13:10:02.268][S][select]: 'Active Source' >> tv_off
+        # [13:10:02.271][D][main:176]: Art Mode: OFF confirmed via MQTT
+        # [13:10:02.274][D][main:179]: >>> Current Active Source: tv_off | Previous Stored Source: hdmi2      
             
 serial_proxy:
   - id: device_serial
@@ -293,7 +309,15 @@ pcf8574:
 # time:
 #   - platform: ds1307
 #     id: rtc_time
-
+interval:
+  - interval: 15s
+    then:
+      - lambda: |-
+          // Only query if we aren't currently waiting on a source command execution
+          // Send 7-byte Source Status Query frame over RS-232
+          const uint8_t QUERY_SOURCE[] = {0x08, 0x22, 0x0A, 0x00, 0x00, 0x00, 0xD4};
+          id(rs232).write_array(QUERY_SOURCE, sizeof(QUERY_SOURCE));
+          
 binary_sensor:
   - platform: template
     name: "Art Mode"
