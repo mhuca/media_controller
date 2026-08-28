@@ -89,7 +89,7 @@ mqtt:
             then:
               - globals.set:
                   id: previous_tv_source
-                  value: !lambda 'return id(tv_active_source).state;'
+                  value: !lambda 'return id(tv_active_source).current_option();'
               - lambda: 'id(tv_active_source).publish_state("tv_off");'
               - logger.log: "TV Auto-Slept: State updated to tv_off passively."
 
@@ -117,7 +117,7 @@ mqtt:
         - logger.log: "Art Mode: OFF confirmed via MQTT"
         - logger.log:
             format: ">>> Current Active Source: %s | Previous Stored Source: %s"
-            args: [ 'id(tv_active_source).state.c_str()', 'id(previous_tv_source).c_str()' ]
+            args: [ 'id(tv_active_source).current_option().c_str()', 'id(previous_tv_source).c_str()' ]
 
     # --- EVENT 4: Art Mode ON Confirmation ---
     - topic: home/living_room/frame_tv/art_mode
@@ -129,11 +129,11 @@ mqtt:
         # If Art Mode triggered unexpectedly outside ESPHome (e.g., via Samsung Remote or SmartThings)
         - if:
             condition:
-              lambda: 'return id(tv_active_source).state != "art";'
+              lambda: 'return id(tv_active_source).current_option() != "art";'
             then:
               - globals.set:
                   id: previous_tv_source
-                  value: !lambda 'return id(tv_active_source).state;'
+                  value: !lambda 'return id(tv_active_source).current_option();'
               - lambda: 'id(tv_active_source).publish_state("art");'
               - logger.log: "Art Mode: External activation detected — saved state & updated source."
             else:
