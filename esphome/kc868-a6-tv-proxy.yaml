@@ -119,15 +119,15 @@ mqtt:
     - topic: home/living_room/frame_tv/power_state
       payload: 'tv_off'
       then:
-        - if:
-            condition:
-              lambda: 'return id(tv_active_source).current_option() != "tv_off";'
-            then:
-              - globals.set:
-                  id: previous_tv_source
-                  value: !lambda 'return id(tv_active_source).current_option();'
-              - lambda: 'id(tv_active_source).publish_state("tv_off");'
-              - logger.log: "TV Auto-Slept: State updated to tv_off passively."
+        - lambda: 'id(tv_active_source).publish_state("tv_off");'
+        - logger.log: "TV Auto-Slept: State updated to tv_off passively."
+        # - if:
+        #     condition:
+        #       lambda: 'return id(tv_active_source).current_option() != "tv_off";'
+        #     then:
+        #       - globals.set:
+        #           id: previous_tv_source
+        #           value: !lambda 'return id(tv_active_source).current_option();'
 
     # --- EVENT 2: TV Auto-Woke (>10W) ---
     - topic: home/living_room/frame_tv/power_state
