@@ -250,6 +250,13 @@ binary_sensor:
     id: tv_art_mode_sensor
     device_class: power
     icon: "mdi:panorama-outline"
+
+    
+  - platform: template
+    name: "Power State"
+    id: tv_power_sensor
+    device_class: power
+    icon: "mdi:power"
     
   - platform: gpio
     name: "KC868-A6-IN-1"
