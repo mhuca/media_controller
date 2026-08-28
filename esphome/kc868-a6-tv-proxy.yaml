@@ -213,6 +213,33 @@ mqtt:
         #       - logger.log: "Art Mode: ON telemetry received (ignored select state override because HDMI is active)."
 api:
   actions:
+    - action: set_power_state
+      variables:
+        to_state: bool
+      then:
+        - lambda: id(tv_power_sensor).publish_state( to_state);
+        - if:
+            condition:
+              not:
+                lambda: return to_state;
+            then:
+              - binary_sensor.template.publish:
+                  id: tv_art_mode_sensor
+                  state: false
+              - lambda: id(tv_active_source).publish_state("tv_off");
+    - action: set_art_mode_state
+      variables:
+        to_state: bool
+      then: 
+        - binary_sensor.template.publish:
+            id: tv_art_mode_sensor
+            state: !lambda return to_state;
+        - if:
+            condition:
+              lambda: return to_state;
+            then:
+              - lambda: 'id(tv_active_source).publish_state("art");'
+              - lambda: 'id(tv_power_sensor).publish_state(to_state);'
     - action: send_command
       variables:
         b1: int
@@ -232,35 +259,36 @@ api:
             data: !lambda |-
               return {(uint8_t)b1, (uint8_t)b2, (uint8_t)b3, (uint8_t)b4, (uint8_t)b5, (uint8_t)b6, (uint8_t)b7};
         # Synchronize ESPHome state select based on b3 / b6 byte values
-        - lambda: |-
-            if (b3 == 10 && b5 == 5) {
-              std::string new_source = "";
-              if (b6 == 0) new_source = "hdmi1";
-              else if (b6 == 1) new_source = "hdmi2";
-              else if (b6 == 2) new_source = "hdmi3";
-              else if (b6 == 3) new_source = "hdmi4";
+        # - lambda: |-
+        #     if (b3 == 10 && b5 == 5) {
+        #       std::string new_source = "";
+        #       if (b6 == 0) new_source = "hdmi1";
+        #       else if (b6 == 1) new_source = "hdmi2";
+        #       else if (b6 == 2) new_source = "hdmi3";
+        #       else if (b6 == 3) new_source = "hdmi4";
         
-              if (!new_source.empty()) {
-                // Only preserve previous source if transitioning FROM non-off/non-art states
-                if (id(tv_active_source).current_option() != "art" && id(tv_active_source).current_option() != "tv_off") {
-                  id(previous_tv_source) = id(tv_active_source).current_option();
-                }
-                id(tv_active_source).publish_state(new_source);
-                // id(tv_art_mode_sensor).publish_state(false);
-              }
-            // } else if (b3 == 0 && b6 == 0) {
-              // id(tv_active_source).publish_state("tv_off");
-              // id(tv_art_mode_sensor).publish_state(false);
-            // } else if (b3 == 0 && b6 == 2) {
-              // id(tv_active_source).publish_state("tv_on");
-              // id(tv_art_mode_sensor).publish_state(false);
-            // } else if (b3 == 13 && b6 == 2 && !id(tv_art_mode_sensor).state) {
-              // if (id(tv_active_source).current_option() != "art" && id(tv_active_source).current_option() != "tv_off") {
-                // id(previous_tv_source) = id(tv_active_source).current_option();
-              // }
-              // id(tv_active_source).publish_state("art");
-              // id(tv_art_mode_sensor).publish_state(true);
-            }
+        #       if (!new_source.empty()) {
+        #         // Only preserve previous source if transitioning FROM non-off/non-art states
+        #         if (id(tv_active_source).current_option() != "art" && id(tv_active_source).current_option() != "tv_off") {
+        #           id(previous_tv_source) = id(tv_active_source).current_option();
+        #         }
+        #         id(tv_active_source).publish_state(new_source);
+        #         // id(tv_art_mode_sensor).publish_state(false);
+        #       }
+        #     // } else if (b3 == 0 && b6 == 0) {
+        #       // id(tv_active_source).publish_state("tv_off");
+        #       // id(tv_art_mode_sensor).publish_state(false);
+        #     // } else if (b3 == 0 && b6 == 2) {
+        #       // id(tv_active_source).publish_state("tv_on");
+        #       // id(tv_art_mode_sensor).publish_state(false);
+        #     // } else if (b3 == 13 && b6 == 2 && !id(tv_art_mode_sensor).state) {
+        #       // if (id(tv_active_source).current_option() != "art" && id(tv_active_source).current_option() != "tv_off") {
+        #         // id(previous_tv_source) = id(tv_active_source).current_option();
+        #       // }
+        #       // id(tv_active_source).publish_state("art");
+        #       // id(tv_art_mode_sensor).publish_state(true);
+        #     }
+
             
 
             
