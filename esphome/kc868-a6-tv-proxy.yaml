@@ -31,6 +31,13 @@ preferences:
 ota:
   - platform: esphome
 
+esp32:
+  board: esp32dev
+  variant: esp32
+  framework:
+    type: esp-idf
+
+
 uart:
   - id: rs485
     tx_pin: GPIO27
@@ -40,30 +47,30 @@ uart:
   # 1. THE INBOUND BUS: Kept purely for listening to the TV's responses.
   - id: rs232
     rx_pin: GPIO16
-    baud_rate: 9600
-    stop_bits: 1
-    debug:
-      direction: RX
-      dummy_receiver: true
-      after:
-        bytes: 1
-      sequence:
-        - homeassistant.event:
-            event: esphome.samsung_tv_serial
-            data:
-              raw_byte: !lambda |-
-                char buf[5];
-                sprintf(buf, "%02X", bytes[0]);
-                return std::string(buf);
-
-  # 2. THE OUTBOUND BACKDOOR: We define a standard, un-bugged transmitter component 
-  # completely decoupled from the complex IDF class structure.
-  - id: rs232_tx
     tx_pin: GPIO17
     baud_rate: 9600
+    data_bits: 8
+    parity: NONE
     stop_bits: 1
+    debug:
+      direction: BOTH
+      dummy_receiver: false
+      after:
+        delimiter: "\r"
+      sequence:
+        - lambda: |-
+            ESP_LOGD("exlink_raw", "Received bytes: %s", esphome::hexencode(bytes).c_str());
 
-    
+            
+serial_proxy:
+  - id: device_serial
+    uart_id: rs232
+    name: Samsung Frame Serial
+    port_type: RS232
+
+
+
+
 globals:
   - id: previous_tv_source
     type: std::string
@@ -155,7 +162,7 @@ api:
             args: [ 'b1', 'b2', 'b3', 'b4', 'b5', 'b6', 'b7' ]
         # We write directly to our clean, dedicated TX bus ID!
         - uart.write:
-            id: rs232_tx
+            id: rs232
             data: !lambda |-
               return {(uint8_t)b1, (uint8_t)b2, (uint8_t)b3, (uint8_t)b4, (uint8_t)b5, (uint8_t)b6, (uint8_t)b7};
         # Synchronize ESPHome state select based on b3 / b6 byte values
@@ -208,24 +215,11 @@ captive_portal:
 
 # Enable logging over wireless, since USB serial might conflict during testing
 logger:
-  level: DEBUG
+  level: VERBOSE
   baud_rate: 0 
 
 # Basic Config
 
-
-esp32:
-  variant: esp32
-  framework:
-    type: esp-idf
-
-
-
-serial_proxy:
-  - id: device_serial
-    uart_id: rs232
-    name: Samsung Frame Serial
-    port_type: RS232
 
 
 spi:
@@ -388,8 +382,8 @@ select:
             then:
               - lambda: |-
                   uint8_t pwr_bytes[7] = {8, 34, 0, 0, 0, 2, 212};
-                  id(rs232_tx).write_array(pwr_bytes, 7);
-                  id(rs232_tx).flush();
+                  id(rs232).write_array(pwr_bytes, 7);
+                  id(rs232).flush();
               - delay: 200ms
 
         # 3. Transmit Target RS-232 Bytes
@@ -419,7 +413,7 @@ select:
               return;
             }
 
-            id(rs232_tx).write_array(bytes, 7);
+            id(rs232).write_array(bytes, 7);
 
         # 4. Exception handling: Optimistically publish state ONLY for HDMI targets
         - if:
