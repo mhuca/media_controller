@@ -160,6 +160,9 @@ mqtt:
                   option: "art"
               
         - logger.log: "Art Mode: On via Node-RED monitoring"
+        - logger.log:
+            format: ">>> Previous TV Source Selected: %s"
+            args: ["id(previous_tv_source)"]
 api:
   actions:
     - action: send_command
@@ -440,11 +443,11 @@ select:
             id(rs232_tx).write_array(bytes, 7);
 
 
-text_sensor:
-  - platform: template
-    name: "Previous TV Source"
-    id: tv_previous_source_sensor
-    icon: "mdi:history"
-    entity_category: "diagnostic"
-    lambda: |-
-      return id(previous_tv_source);
+# text_sensor:
+#   - platform: template
+#     name: "Previous TV Source"
+#     id: tv_previous_source_sensor
+#     icon: "mdi:history"
+#     entity_category: "diagnostic"
+#     lambda: |-
+#       return id(previous_tv_source);
