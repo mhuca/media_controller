@@ -56,11 +56,40 @@ uart:
       direction: BOTH
       dummy_receiver: false
       after:
-        delimiter: "\r"
+        bytes: 7       # Samsung Ex-Link status/ack responses are 7 bytes long
+        # delimiter: "\r"
       sequence:
         - lambda: |-
             ESP_LOGD("exlink_raw", "Received bytes: %s", format_hex_pretty(bytes).c_str());
-
+        - lambda: |-
+            // Verify frame length
+            if (bytes.size() == 7) {
+              // Match HDMI 1: 08.22.0A.00.05.00.C7
+              if (bytes[0] == 0x08 && bytes[1] == 0x22 && bytes[2] == 0x0A && bytes[4] == 0x05 && bytes[5] == 0x00) {
+                id(tv_active_source).publish_state("hdmi1");
+                ESP_LOGI("exlink_parser", "Confirmed Active Source: HDMI 1");
+              }
+              // Match HDMI 2: 08.22.0A.00.05.01.C6
+              else if (bytes[0] == 0x08 && bytes[1] == 0x22 && bytes[2] == 0x0A && bytes[4] == 0x05 && bytes[5] == 0x01) {
+                id(tv_active_source).publish_state("hdmi2");
+                ESP_LOGI("exlink_parser", "Confirmed Active Source: HDMI 2");
+              }
+              // Match HDMI 3: 08.22.0A.00.05.02.C5
+              else if (bytes[0] == 0x08 && bytes[1] == 0x22 && bytes[2] == 0x0A && bytes[4] == 0x05 && bytes[5] == 0x02) {
+                id(tv_active_source).publish_state("hdmi3");
+                ESP_LOGI("exlink_parser", "Confirmed Active Source: HDMI 3");
+              }
+              // Match HDMI 4 (if applicable): 08.22.0A.00.05.03.C4
+              else if (bytes[0] == 0x08 && bytes[1] == 0x22 && bytes[2] == 0x0A && bytes[4] == 0x05 && bytes[5] == 0x03) {
+                id(tv_active_source).publish_state("hdmi4");
+                ESP_LOGI("exlink_parser", "Confirmed Active Source: HDMI 4");
+              }
+            }
+      # direction: RX    # Only process inbound bytes from the TV
+      # dummy_receiver: false
+   
+        
+      
             
 serial_proxy:
   - id: device_serial
@@ -357,11 +386,10 @@ select:
     id: tv_active_source
     icon: "mdi:hdmi-port"
     optimistic: false
-    initial_option: "tv_on"
+    initial_option: "hdmi3"
     restore_value: true
     options:
       - "tv_off"
-      - "tv_on"
       - "hdmi1"
       - "hdmi2"
       - "hdmi3"
