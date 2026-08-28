@@ -315,8 +315,8 @@ interval:
       - lambda: |-
           // Only query if we aren't currently waiting on a source command execution
           // Send 7-byte Source Status Query frame over RS-232
-          const uint8_t QUERY_SOURCE[] = {0x08, 0x22, 0x00, 0x00, 0x00, 0x00, 0x00};
-          id(rs232).write_array(QUERY_SOURCE, sizeof(QUERY_SOURCE));
+          const uint8_t QUERY_POWER[] = {0x08, 0x22, 0x00, 0x00, 0x00, 0x00, 0x00};
+          id(rs232).write_array(QUERY_SOURCE, sizeof(QUERY_POWER));
           const uint8_t QUERY_SOURCE[] = {0x08, 0x22, 0x0A, 0x00, 0x00, 0x00, 0xD4};
           id(rs232).write_array(QUERY_SOURCE, sizeof(QUERY_SOURCE));
           
