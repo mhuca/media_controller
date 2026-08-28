@@ -78,28 +78,28 @@ uart:
               
               // Match HDMI 1: 08.22.0A.00.05.00.C7
               if (bytes[0] == 0x08 && bytes[1] == 0x22 && bytes[2] == 0x0A && bytes[4] == 0x05 && bytes[5] == 0x00) {
-                id(last_tv_source).publish_state("hdmi1");
+                id(last_tv_source) = "hdmi1";
                 id(tv_active_source).publish_state("hdmi1");
                 id(tv_power_sensor).publish_state("ON");
                 ESP_LOGI("exlink_parser", "Confirmed Active Source: HDMI 1");
               }
               // Match HDMI 2: 08.22.0A.00.05.01.C6
               else if (bytes[0] == 0x08 && bytes[1] == 0x22 && bytes[2] == 0x0A && bytes[4] == 0x05 && bytes[5] == 0x01) {
-                id(last_tv_source).publish_state("hdmi2");
+                id(last_tv_source) = "hdmi2";
                 id(tv_active_source).publish_state("hdmi2");
                 id(tv_power_sensor).publish_state("ON");
                 ESP_LOGI("exlink_parser", "Confirmed Active Source: HDMI 2");
               }
               // Match HDMI 3: 08.22.0A.00.05.02.C5
               else if (bytes[0] == 0x08 && bytes[1] == 0x22 && bytes[2] == 0x0A && bytes[4] == 0x05 && bytes[5] == 0x02) {
-                id(last_tv_source).publish_state("hdmi3");
+                id(last_tv_source) = "hdmi3";
                 id(tv_active_source).publish_state("hdmi3");
                 id(tv_power_sensor).publish_state("ON");
                 ESP_LOGI("exlink_parser", "Confirmed Active Source: HDMI 3");
               }
               // Match HDMI 4 (if applicable): 08.22.0A.00.05.03.C4
               else if (bytes[0] == 0x08 && bytes[1] == 0x22 && bytes[2] == 0x0A && bytes[4] == 0x05 && bytes[5] == 0x03) {
-                id(last_tv_source).publish_state("hdmi4");
+                id(last_tv_source) = "hdmi4";
                 id(tv_active_source).publish_state("hdmi4");
                 id(tv_power_sensor).publish_state("ON");
                 ESP_LOGI("exlink_parser", "Confirmed Active Source: HDMI 4");
