@@ -160,7 +160,9 @@ mqtt:
                   option: "art"
               
         - logger.log: "Art Mode: On via Node-RED monitoring"
-        - logger.log: ">>> Previous TV Source Selected: id(previous_tv_source) "
+        - logger.log:
+            format: ">>> Previous TV Source Selected: %s"
+            args: [ 'id(previous_tv_source).c_str()' ]
 api:
   actions:
     - action: send_command
