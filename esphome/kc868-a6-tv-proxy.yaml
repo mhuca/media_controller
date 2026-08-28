@@ -83,90 +83,61 @@ mqtt:
     - topic: home/living_room/frame_tv/power_state
       payload: 'tv_off'
       then:
-        # Step A: Save current source ONLY IF not already tv_off
         - if:
             condition:
               lambda: 'return id(tv_active_source).current_option() != "tv_off";'
             then:
               - globals.set:
                   id: previous_tv_source
-                  value: !lambda 'return id(tv_active_source).current_option();'
-        # Step B: Passively set states in ESPHome memory
-        - select.set:
-            id: tv_active_source
-            option: "tv_off"
-        # - binary_sensor.template.publish:
-        #     id: tv_art_mode_sensor
-        #     state: OFF
-        - logger.log: "TV Auto-Slept: State updated to tv_off passively."
+                  value: !lambda 'return id(tv_active_source).state;'
+              - lambda: 'id(tv_active_source).publish_state("tv_off");'
+              - logger.log: "TV Auto-Slept: State updated to tv_off passively."
+
+          
+    
 
     # --- EVENT 2: TV Auto-Woke (>10W) ---
     - topic: home/living_room/frame_tv/power_state
       payload: "tv_on"
       then:
-        # Step A: Restore select entity from global variable
-        - select.set:
-            id: tv_active_source
-            # option: 'art'
-            option: !lambda 'return id(previous_tv_source);'
-        
-        # Step B: Update binary sensor based on restored state
-        # - if:
-        #     condition:
-        #       lambda: 'return id(previous_tv_source) == "art";'
-        #     then:
-        #       - binary_sensor.template.publish:
-        #           id: tv_art_mode_sensor
-        #           state: ON
-        #     else:
-        #       - binary_sensor.template.publish:
-        #           id: tv_art_mode_sensor
-        #           state: OFF
-        - logger.log: "TV Auto-Woke: Restored previous source state."
+        - if:
+            condition:
+              lambda: 'return id(tv_active_source).current_option() == "tv_off";'
+            then:
+              - lambda: 'id(tv_active_source).publish_state( id(previous_tv_source));'
+              - logger.log: "TV Auto-Woke: Restored previous source state."
 
+# --- EVENT 3: Art Mode OFF Confirmation ---
     - topic: home/living_room/frame_tv/art_mode
       payload: "OFF"
       then:
-        - if:
-            condition:
-              lambda: 'return id(tv_active_source).current_option() == "art" ;'
-            then:
-              - select.set:
-                  id: tv_active_source
-                  option: !lambda 'return id(previous_tv_source);'
-              - binary_sensor.template.publish:
-                  id: tv_art_mode_sensor
-                  state: OFF
-              - logger.log: "Art Mode: Off via Node-RED monitoring"
-              - logger.log:
-                  format: ">>> Previous TV Source Selected: %s"
-                  args: [ 'id(previous_tv_source).c_str()' ]
-              - globals.set:
-                  id: previous_tv_source
-                  value: '"art"'
-            else:
-              - logger.log: "Art Mode: was not active"
-                
+        - binary_sensor.template.publish:
+            id: tv_art_mode_sensor
+            state: OFF
+        - logger.log: "Art Mode: OFF confirmed via MQTT"
+        - logger.log:
+            format: ">>> Current Active Source: %s | Previous Stored Source: %s"
+            args: [ 'id(tv_active_source).state.c_str()', 'id(previous_tv_source).c_str()' ]
+
+    # --- EVENT 4: Art Mode ON Confirmation ---
     - topic: home/living_room/frame_tv/art_mode
       payload: "ON"
       then:
+        - binary_sensor.template.publish:
+            id: tv_art_mode_sensor
+            state: ON
+        # If Art Mode triggered unexpectedly outside ESPHome (e.g., via Samsung Remote or SmartThings)
         - if:
             condition:
-              lambda: 'return id(tv_active_source).current_option() != "art" ;'
+              lambda: 'return id(tv_active_source).state != "art";'
             then:
               - globals.set:
                   id: previous_tv_source
-                  value: !lambda 'return id(tv_active_source).current_option();'
-              - select.set:
-                  id: tv_active_source
-                  option: "art"
-              - binary_sensor.template.publish:
-                  id: tv_art_mode_sensor
-                  state: ON
-              - logger.log: "Art Mode: On via Node-RED monitoring"
-              - logger.log:
-                  format: ">>> Previous TV Source Selected: %s"
-                  args: [ 'id(previous_tv_source).c_str()' ]
+                  value: !lambda 'return id(tv_active_source).state;'
+              - lambda: 'id(tv_active_source).publish_state("art");'
+              - logger.log: "Art Mode: External activation detected — saved state & updated source."
+            else:
+              - logger.log: "Art Mode: ON confirmed via MQTT."
 api:
   actions:
     - action: send_command
@@ -379,7 +350,6 @@ switch:
       mode: OUTPUT
       inverted: true
 
-      
 select:
   - platform: template
     name: "Active Source"
@@ -401,29 +371,30 @@ select:
         - logger.log:
             format: ">>> ESPHome TV Source Selected: %s"
             args: ["x.c_str()"]
+        
+        # 1. Update previous source memory if changing to HDMI
+        - if:
+            condition:
+              lambda: 'return (x == "hdmi1" || x == "hdmi2" || x == "hdmi3" || x == "hdmi4");'
+            then:
+              - globals.set:
+                  id: previous_tv_source
+                  value: !lambda 'return id(tv_active_source).state;'
+
+        # 2. Check if TV is OFF and needs to Wake First
+        - if:
+            condition:
+              lambda: 'return id(tv_active_source).state == "tv_off" && x != "tv_off";'
+            then:
+              - lambda: |-
+                  uint8_t pwr_bytes[7] = {8, 34, 0, 0, 0, 2, 212};
+                  id(rs232_tx).write_array(pwr_bytes, 7);
+                  id(rs232_tx).flush();
+              - delay: 200ms
+
+        # 3. Transmit Target RS-232 Bytes
         - lambda: |-
             uint8_t bytes[7] = {8, 34, 0, 0, 0, 0, 0};
-            
-              
-            if (id(tv_active_source).current_option() == "tv_off" && x != "tv_off") {
-            
-              // Call TV On 
-              bytes[2] = 0;  bytes[3] = 0; bytes[4] = 0; bytes[5] = 2; bytes[6] = 212;
-              
-              // 1. Queue 7 bytes into the UART buffer
-              id(rs232_tx).write_array(bytes, 7); 
-              
-              // 2. Pause code execution right here until the UART hardware physically sends all 7 bytes out GPIO17
-              id(rs232_tx).flush(); 
-              
-              // 3. NOW start the 200ms rest period so the Samsung TV hardware has time to process the power state
-              delay(200);
-            }
-            
-            // if (x == "hdmi1" || x == "hdmi2" || x == "hdmi3" || x == "hdmi4") {
-              // id(previous_tv_source) = id(tv_active_source).current_option();
-              // id(tv_active_source).publish_state(x);
-            // }
             
             if (x == "tv_off") {
               bytes[2] = 0;  bytes[3] = 0; bytes[4] = 0; bytes[5] = 0; bytes[6] = 214;
@@ -440,22 +411,94 @@ select:
             } else {
               return;
             }
-            // Publish Art Mode boolean truth without touching select behavior
-            // id(tv_art_mode_sensor).publish_state(x == "art");
 
-            
-            // Transmit array directly over the un-bugged TX bus
             id(rs232_tx).write_array(bytes, 7);
+
+        # 4. Exception handling: Optimistically publish state ONLY for HDMI targets
         - if:
             condition:
-              lambda: 'return (x == "hdmi1" || x == "hdmi2" || x == "hdmi3" || x == "hdmi4") ;'
+              lambda: 'return (x == "hdmi1" || x == "hdmi2" || x == "hdmi3" || x == "hdmi4");'
             then:
-              - globals.set:
-                  id: previous_tv_source
-                  value: !lambda 'return id(tv_active_source).current_option();'
-              - select.set:
-                  id: tv_active_source
-                  option: !lambda 'return x.c_str();'
+              - lambda: 'id(tv_active_source).publish_state(x);'
+      
+# select:
+#   - platform: template
+#     name: "Active Source"
+#     id: tv_active_source
+#     icon: "mdi:hdmi-port"
+#     optimistic: false
+#     initial_option: "tv_on"
+#     restore_value: true
+#     options:
+#       - "tv_off"
+#       - "tv_on"
+#       - "hdmi1"
+#       - "hdmi2"
+#       - "hdmi3"
+#       - "hdmi4"
+#       - "art"
+#     set_action:
+#       then:
+#         - logger.log:
+#             format: ">>> ESPHome TV Source Selected: %s"
+#             args: ["x.c_str()"]
+#         - lambda: |-
+#             uint8_t bytes[7] = {8, 34, 0, 0, 0, 0, 0};
+            
+              
+#             if (id(tv_active_source).current_option() == "tv_off" && x != "tv_off") {
+            
+#               // Call TV On 
+#               bytes[2] = 0;  bytes[3] = 0; bytes[4] = 0; bytes[5] = 2; bytes[6] = 212;
+              
+#               // 1. Queue 7 bytes into the UART buffer
+#               id(rs232_tx).write_array(bytes, 7); 
+              
+#               // 2. Pause code execution right here until the UART hardware physically sends all 7 bytes out GPIO17
+#               id(rs232_tx).flush(); 
+              
+#               // 3. NOW start the 200ms rest period so the Samsung TV hardware has time to process the power state
+#               //delay(200);
+#             }
+            
+#             // if (x == "hdmi1" || x == "hdmi2" || x == "hdmi3" || x == "hdmi4") {
+#               // id(previous_tv_source) = id(tv_active_source).current_option();
+#               // id(tv_active_source).publish_state(x);
+#             // }
+#         - lambda: |-
+#             uint8_t bytes[7] = {8, 34, 0, 0, 0, 0, 0};
+            
+#             if (x == "tv_off") {
+#               bytes[2] = 0;  bytes[3] = 0; bytes[4] = 0; bytes[5] = 0; bytes[6] = 214;
+#             } else if (x == "hdmi1") {
+#               bytes[2] = 10; bytes[3] = 0; bytes[4] = 5; bytes[5] = 0; bytes[6] = 199;
+#             } else if (x == "hdmi2") {
+#               bytes[2] = 10; bytes[3] = 0; bytes[4] = 5; bytes[5] = 1; bytes[6] = 198;
+#             } else if (x == "hdmi3") {
+#               bytes[2] = 10; bytes[3] = 0; bytes[4] = 5; bytes[5] = 2; bytes[6] = 197;
+#             } else if (x == "hdmi4") {
+#               bytes[2] = 10; bytes[3] = 0; bytes[4] = 5; bytes[5] = 3; bytes[6] = 196;
+#             } else if (x == "art") {
+#               bytes[2] = 13; bytes[3] = 0; bytes[4] = 0; bytes[5] = 2; bytes[6] = 199;
+#             } else {
+#               return;
+#             }
+#             // Publish Art Mode boolean truth without touching select behavior
+#             // id(tv_art_mode_sensor).publish_state(x == "art");
+
+            
+#             // Transmit array directly over the un-bugged TX bus
+#             id(rs232_tx).write_array(bytes, 7);
+#         - if:
+#             condition:
+#               lambda: 'return (x == "hdmi1" || x == "hdmi2" || x == "hdmi3" || x == "hdmi4") ;'
+#             then:
+#               - globals.set:
+#                   id: previous_tv_source
+#                   value: !lambda 'return id(tv_active_source).current_option();'
+#               - select.set:
+#                   id: tv_active_source
+#                   option: !lambda 'return x.c_str();'
 
 # text_sensor:
 #   - platform: template
