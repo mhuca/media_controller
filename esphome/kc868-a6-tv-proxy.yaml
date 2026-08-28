@@ -434,7 +434,7 @@ select:
             id(rs232_tx).write_array(bytes, 7);
 
             if (x == "hdmi1" || x == "hdmi2" || x == "hdmi3" || x == "hdmi4") {
-              id(previous_tv_source) = id(tv_active_source).state;
+              id(previous_tv_source) = id(tv_active_source).current_option();
               id(tv_active_source).publish_state(x);
             }
 
