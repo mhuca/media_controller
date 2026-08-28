@@ -381,7 +381,7 @@ select:
     name: "Active Source"
     id: tv_active_source
     icon: "mdi:hdmi-port"
-    optimistic: true
+    optimistic: false
     initial_option: "tv_on"
     restore_value: true
     options:
