@@ -215,7 +215,7 @@ captive_portal:
 
 # Enable logging over wireless, since USB serial might conflict during testing
 logger:
-  level: VERBOSE
+  level: DEBUG
   baud_rate: 0 
 
 # Basic Config
