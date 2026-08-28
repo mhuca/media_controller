@@ -64,6 +64,18 @@ uart:
         - lambda: |-
             // Verify frame length
             if (bytes.size() == 7) {
+              // Match Power ON: 08.22.00.00.00.02.D4
+              if (bytes[0] == 0x08 && bytes[1] == 0x22 && bytes[2] == 0x00 && bytes[5] == 0x02) {
+                ESP_LOGI("exlink_parser", "Confirmed TV Power State: ON");
+                id(tv_power_sensor).publish_state("ON");
+              }
+              // Match Power OFF: 08.22.00.00.00.01.D5
+              else if (bytes[0] == 0x08 && bytes[1] == 0x22 && bytes[2] == 0x00 && bytes[5] == 0x01) {
+                ESP_LOGI("exlink_parser", "Confirmed TV Power State: OFF");
+                id(tv_power_sensor).publish_state("OFF");
+                id(tv_active_source).publish_state("tv_off");
+              }
+              
               // Match HDMI 1: 08.22.0A.00.05.00.C7
               if (bytes[0] == 0x08 && bytes[1] == 0x22 && bytes[2] == 0x0A && bytes[4] == 0x05 && bytes[5] == 0x00) {
                 id(tv_active_source).publish_state("hdmi1");
@@ -88,7 +100,10 @@ uart:
       # direction: RX    # Only process inbound bytes from the TV
       # dummy_receiver: false
    
-        
+        # [12:56:19.627][D][main:713]: >>> ESPHome TV Source Selected: hdmi2
+        # [12:56:19.632][D][exlink_raw:063]: Received bytes: 08.22.00.00.00.02.D4 (7)
+        # [12:56:19.848][D][exlink_raw:063]: Received bytes: 08.22.0A.00.05.01.C6 (7)
+        # [12:56:19.848][I][exlink_parser:075]: Confirmed Active Source: HDMI 2
       
             
 serial_proxy:
