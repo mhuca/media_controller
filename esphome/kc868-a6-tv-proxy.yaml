@@ -126,7 +126,7 @@ text_sensor:
     name: "Last Active Source"
     lambda: |-
       return id(last_tv_source);
-    update_interval: 1s
+    update_interval: 15s
     
 api:
   actions:
