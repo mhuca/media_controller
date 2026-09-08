@@ -120,7 +120,14 @@ globals:
     type: std::string
     initial_value: '"art"'
 
-   
+text_sensor:
+  - platform: template
+    id: text_sensor_last_source
+    name: "Last Active Source"
+    lambda: |-
+      return id(last_tv_source);
+    update_interval: 1s
+    
 api:
   actions:
     - action: set_power_state
@@ -399,4 +406,7 @@ select:
             }
 
             id(rs232).write_array(bytes, 7);
+
+
+
 
