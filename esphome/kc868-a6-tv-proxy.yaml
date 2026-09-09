@@ -106,67 +106,76 @@ text_sensor:
     name: "Last Active Source"
     icon: "mdi:history"
 
+        
 api:
   actions:
     - action: set_power_state
       variables:
         to_state: bool
       then:
-        - lambda: id(tv_power_sensor).publish_state(to_state);
-        # Log power state invocation to Home Assistant Logbook
-        - homeassistant.service:
-            service: logbook.log
-            data:
-              name: "KC868 TV Proxy"
-              message: !lambda |-
-                return "API set_power_state called: " + std::string(to_state ? "ON" : "OFF");
-              entity_id: !lambda |-
-                return "binary_sensor." + std::string("${area_id}_${node_name}_power_state");
         - if:
             condition:
-              not:
-                lambda: return to_state;
+              lambda: 'return id(tv_power_sensor).state != to_state;'
             then:
-              - binary_sensor.template.publish:
-                  id: tv_art_mode_sensor
-                  state: false
-              - lambda: id(tv_active_source).publish_state("tv_off");
-            else: 
-              - lambda: |-
-                  std::string restore_src = id(text_sensor_last_source).state;
-                  if (restore_src == "tv_off" || restore_src == "art" || restore_src.empty() || restore_src == "Unknown") {
-                    restore_src = "hdmi3"; // Default fallback
-                    id(text_sensor_last_source).publish_state(restore_src);
-                  }
-                  id(tv_active_source).publish_state(restore_src);
+              - lambda: id(tv_power_sensor).publish_state(to_state);
+              # Log power state invocation to Home Assistant Logbook
+              - homeassistant.service:
+                  service: logbook.log
+                  data:
+                    name: "KC868 TV Proxy"
+                    message: !lambda |-
+                      return "API set_power_state called: " + std::string(to_state ? "ON" : "OFF");
+                    entity_id: !lambda |-
+                      return "binary_sensor." + std::string("${area_id}_${node_name}_power_state");
+              - if:
+                  condition:
+                    not:
+                      lambda: return to_state;
+                  then:
+                    - binary_sensor.template.publish:
+                        id: tv_art_mode_sensor
+                        state: false
+                    - lambda: id(tv_active_source).publish_state("tv_off");
+                  else: 
+                    - lambda: |-
+                        std::string restore_src = id(text_sensor_last_source).state;
+                        if (restore_src == "tv_off" || restore_src == "art" || restore_src.empty() || restore_src == "Unknown") {
+                          restore_src = "hdmi3"; // Default fallback
+                          id(text_sensor_last_source).publish_state(restore_src);
+                        }
+                        id(tv_active_source).publish_state(restore_src);
 
     - action: set_art_mode_state
       variables:
         to_state: bool
       then: 
-        - binary_sensor.template.publish:
-            id: tv_art_mode_sensor
-            state: !lambda return to_state;
-        # Log art mode state invocation to Home Assistant Logbook
-        - homeassistant.service:
-            service: logbook.log
-            data:
-              name: "KC868 TV Proxy"
-              message: !lambda |-
-                return "API set_art_mode_state called: " + std::string(to_state ? "ON" : "OFF");
-              entity_id: !lambda |-
-                return "binary_sensor." + std::string("${area_id}_${node_name}_art_mode");
         - if:
             condition:
-              lambda: return to_state;
+              lambda: 'return id(tv_art_mode_sensor).state != to_state;'
             then:
-              - lambda: 'id(tv_active_source).publish_state("art");'
-            else:
+              - binary_sensor.template.publish:
+                  id: tv_art_mode_sensor
+                  state: !lambda return to_state;
+              # Log art mode state invocation to Home Assistant Logbook
+              - homeassistant.service:
+                  service: logbook.log
+                  data:
+                    name: "KC868 TV Proxy"
+                    message: !lambda |-
+                      return "API set_art_mode_state called: " + std::string(to_state ? "ON" : "OFF");
+                    entity_id: !lambda |-
+                      return "binary_sensor." + std::string("${area_id}_${node_name}_art_mode");
               - if:
                   condition:
-                    lambda: return id(tv_power_sensor).state;
+                    lambda: return to_state;
                   then:
-                    - lambda: 'id(tv_active_source).publish_state(id(text_sensor_last_source).state);'
+                    - lambda: 'id(tv_active_source).publish_state("art");'
+                  else:
+                    - if:
+                        condition:
+                          lambda: return id(tv_power_sensor).state;
+                        then:
+                          - lambda: 'id(tv_active_source).publish_state(id(text_sensor_last_source).state);'
 
     - action: send_command
       variables:
