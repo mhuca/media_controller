@@ -226,7 +226,18 @@ pcf8574:
     address: 0x22
   - id: outputs
     address: 0x24
-
+button:
+  - platform: template
+    name: "Samsung Frame Art Mode Toggle"
+    id: button_art_mode_toggle
+    icon: "mdi:palette"
+    on_press:
+      then:
+        - uart.write:
+            id: rs232
+            # Samsung Ex-Link Toggle / Power key command
+            data: [0x08, 0x22, 0x0B, 0x00, 0x00, 0x02, 0xC7]
+            
 binary_sensor:
   - platform: template
     name: "Art Mode"
