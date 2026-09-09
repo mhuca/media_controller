@@ -1,6 +1,8 @@
 substitutions:
   name: kc868-a6-tv-proxy
   friendly_name: KC868-A6 TV Proxy
+  node_name: kc868_a6_tv_proxy
+  area_id: living_room
   icon: "mdi:light-switch"
   event: nodered_automation
   button: button
@@ -111,6 +113,15 @@ api:
         to_state: bool
       then:
         - lambda: id(tv_power_sensor).publish_state(to_state);
+        # Log power state invocation to Home Assistant Logbook
+        - homeassistant.service:
+            service: logbook.log
+            data:
+              name: "KC868 TV Proxy"
+              message: !lambda |-
+                return "API set_power_state called: " + std::string(to_state ? "ON" : "OFF");
+              entity_id: !lambda |-
+                return "binary_sensor." + std::string("${area_id}_${node_name}_power_state");
         - if:
             condition:
               not:
@@ -135,6 +146,15 @@ api:
         - binary_sensor.template.publish:
             id: tv_art_mode_sensor
             state: !lambda return to_state;
+        # Log art mode state invocation to Home Assistant Logbook
+        - homeassistant.service:
+            service: logbook.log
+            data:
+              name: "KC868 TV Proxy"
+              message: !lambda |-
+                return "API set_art_mode_state called: " + std::string(to_state ? "ON" : "OFF");
+              entity_id: !lambda |-
+                return "binary_sensor." + std::string("${area_id}_${node_name}_art_mode");
         - if:
             condition:
               lambda: return to_state;
