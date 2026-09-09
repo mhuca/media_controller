@@ -31,60 +31,7 @@ esp32:
   framework:
     type: esp-idf
     
-globals:
-  - id: exlink_response_received
-    type: bool
-    restore_value: no
-    initial_value: 'false'
 
-interval:
-  - interval: 1000ms
-    then:
-      - lambda: |-
-          // Internal static buffer to accumulate incoming Ex-Link response bytes
-          static uint8_t rx_buf[16];
-          static size_t rx_idx = 0;
-
-          while (id(rs232).available()) {
-            uint8_t b = id(rs232).read();
-            
-            // Keep buffer from overflowing
-            if (rx_idx < sizeof(rx_buf)) {
-              rx_buf[rx_idx++] = b;
-            }
-
-            // Mark hardware activity flag silently
-            id(exlink_response_received) = true;
-          }
-
-          // Process full frame once bytes stop arriving (3-byte ACK or 7-byte Status)
-          if (rx_idx >= 3) {
-            // Example Samsung Ex-Link Power Frame structure: [Header, Cmd, Data/State]
-            // If response indicates Power OFF (0x03, 0x0C, 0x00)
-            if (rx_buf[0] == 0x03 && rx_buf[1] == 0x0C && rx_buf[2] == 0x00) {
-              
-              // Edge Detection: Only act/log IF state has actually changed
-              if (id(tv_power_sensor).state != false) {
-                ESP_LOGI("exlink", "Hardware Interrupt: Ex-Link confirmed TV Power OFF");
-                id(tv_power_sensor).publish_state(false);
-                id(tv_art_mode_sensor).publish_state(false);
-                id(tv_active_source).publish_state("tv_off");
-              }
-            } 
-            // If response indicates Power ON (0x03, 0x0C, 0x01)
-            else if (rx_buf[0] == 0x03 && rx_buf[1] == 0x0C && rx_buf[2] == 0x01) {
-              if (id(tv_power_sensor).state != true) {
-                ESP_LOGI("exlink", "Hardware Interrupt: Ex-Link confirmed TV Power ON");
-                id(tv_power_sensor).publish_state(true);
-              }
-            }
-
-            // Reset frame pointer after processing
-            rx_idx = 0;
-          } else if (rx_idx > 0 && !id(rs232).available()) {
-            // Flush incomplete frame fragments if noise on RX line
-            rx_idx = 0;
-          }
 uart:
   - id: rs485
     tx_pin: GPIO27
