@@ -134,8 +134,9 @@ api:
             else: 
               - lambda: |-
                   std::string restore_src = id(text_sensor_last_source).state;
-                  if (restore_src == "tv_off" || restore_src == "art" || restore_src.empty()) {
+                  if (restore_src == "tv_off" || restore_src == "art" || restore_src.empty() || restore_src == "Unknown") {
                     restore_src = "hdmi3"; // Default fallback
+                    id(text_sensor_last_source).publish_state(restore_src);
                   }
                   id(tv_active_source).publish_state(restore_src);
 
