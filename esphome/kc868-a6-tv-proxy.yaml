@@ -171,12 +171,12 @@ api:
                     lambda: return to_state;
                   then:
                     - lambda: 'id(tv_active_source).publish_state("art");'
-                  else:
-                    - if:
-                        condition:
-                          lambda: return id(tv_power_sensor).state;
-                        then:
-                          - lambda: 'id(tv_active_source).publish_state(id(text_sensor_last_source).state);'
+                  # else:
+                  #   - if:
+                  #       condition:
+                  #         lambda: return id(tv_power_sensor).state;
+                  #       then:
+                  #         - lambda: 'id(tv_active_source).publish_state(id(text_sensor_last_source).state);'
 
     - action: send_command
       variables:
