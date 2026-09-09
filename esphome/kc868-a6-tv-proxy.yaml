@@ -371,7 +371,7 @@ select:
                   uint8_t pwr_bytes[7] = {8, 34, 0, 0, 0, 2, 212};
                   id(rs232).write_array(pwr_bytes, 7);
                   id(rs232).flush();
-              - delay: 500ms
+              - delay: 2500ms
 
         # 3. Transmit Target RS-232 Bytes
         - lambda: |-
