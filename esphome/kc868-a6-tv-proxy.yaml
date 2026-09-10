@@ -166,11 +166,11 @@ api:
                       return "API set_art_mode_state called: " + std::string(to_state ? "ON" : "OFF");
                     entity_id: !lambda |-
                       return "binary_sensor." + std::string("${area_id}_${node_name}_art_mode");
-              - if:
-                  condition:
-                    lambda: return to_state;
-                  then:
-                    - lambda: 'id(tv_active_source).publish_state("art");'
+              # - if:
+              #     condition:
+              #       lambda: return to_state;
+              #     then:
+              #       - lambda: 'id(tv_active_source).publish_state("art");'
                   # else:
                   #   - if:
                   #       condition:
