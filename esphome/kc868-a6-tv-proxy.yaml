@@ -63,33 +63,33 @@ uart:
               else if (bytes[0] == 0x08 && bytes[1] == 0x22 && bytes[2] == 0x00 && bytes[5] == 0x01) {
                 ESP_LOGI("exlink_parser", "Confirmed TV Power State: OFF");
                 //id(tv_power_sensor).publish_state(false);
-                id(tv_active_source).publish_state("tv_off");
+                //id(tv_active_source).publish_state("tv_off");
               }
               // Match HDMI 1: 08.22.0A.00.05.00.C7
               else if (bytes[0] == 0x08 && bytes[1] == 0x22 && bytes[2] == 0x0A && bytes[4] == 0x05 && bytes[5] == 0x00) {
                 //id(text_sensor_last_source).publish_state("hdmi1");
-                id(tv_active_source).publish_state("hdmi1");
+                //id(tv_active_source).publish_state("hdmi1");
                 //id(tv_power_sensor).publish_state(true);
                 ESP_LOGI("exlink_parser", "Confirmed Active Source: HDMI 1");
               }
               // Match HDMI 2: 08.22.0A.00.05.01.C6
               else if (bytes[0] == 0x08 && bytes[1] == 0x22 && bytes[2] == 0x0A && bytes[4] == 0x05 && bytes[5] == 0x01) {
                 //id(text_sensor_last_source).publish_state("hdmi2");
-                id(tv_active_source).publish_state("hdmi2");
+                //id(tv_active_source).publish_state("hdmi2");
                 //id(tv_power_sensor).publish_state(true);
                 ESP_LOGI("exlink_parser", "Confirmed Active Source: HDMI 2");
               }
               // Match HDMI 3: 08.22.0A.00.05.02.C5
               else if (bytes[0] == 0x08 && bytes[1] == 0x22 && bytes[2] == 0x0A && bytes[4] == 0x05 && bytes[5] == 0x02) {
                 //id(text_sensor_last_source).publish_state("hdmi3");
-                id(tv_active_source).publish_state("hdmi3");
+                //id(tv_active_source).publish_state("hdmi3");
                 //id(tv_power_sensor).publish_state(true);
                 ESP_LOGI("exlink_parser", "Confirmed Active Source: HDMI 3");
               }
               // Match HDMI 4: 08.22.0A.00.05.03.C4
               else if (bytes[0] == 0x08 && bytes[1] == 0x22 && bytes[2] == 0x0A && bytes[4] == 0x05 && bytes[5] == 0x03) {
                 //id(text_sensor_last_source).publish_state("hdmi4");
-                id(tv_active_source).publish_state("hdmi4");
+               // id(tv_active_source).publish_state("hdmi4");
                 //id(tv_power_sensor).publish_state(true);
                 ESP_LOGI("exlink_parser", "Confirmed Active Source: HDMI 4");
               }
@@ -343,70 +343,70 @@ switch:
       mode: OUTPUT
       inverted: true
 
-select:
-  - platform: template
-    name: "Active Source"
-    id: tv_active_source
-    icon: "mdi:hdmi-port"
-    optimistic: false
-    initial_option: "hdmi3"
-    restore_value: true
-    options:
-      - "tv_off"
-      - "hdmi1"
-      - "hdmi2"
-      - "hdmi3"
-      - "hdmi4"
-      - "art"
-    set_action:
-      then:
-        - logger.log:
-            format: ">>> ESPHome TV Source Selected: %s"
-            args: ["x.c_str()"]
+# select:
+#   - platform: template
+#     name: "Active Source"
+#     id: tv_active_source
+#     icon: "mdi:hdmi-port"
+#     optimistic: false
+#     initial_option: "hdmi3"
+#     restore_value: true
+#     options:
+#       - "tv_off"
+#       - "hdmi1"
+#       - "hdmi2"
+#       - "hdmi3"
+#       - "hdmi4"
+#       - "art"
+#     set_action:
+#       then:
+#         - logger.log:
+#             format: ">>> ESPHome TV Source Selected: %s"
+#             args: ["x.c_str()"]
         
-        # 1. Store previous HDMI source state using the text sensor
-        # - if:
-        #     condition:
-        #       lambda: 'return (x == "hdmi1" || x == "hdmi2" || x == "hdmi3" || x == "hdmi4");'
-        #     then:
-        #       - lambda: |-
-        #           id(text_sensor_last_source).publish_state(x);
+#         # 1. Store previous HDMI source state using the text sensor
+#         # - if:
+#         #     condition:
+#         #       lambda: 'return (x == "hdmi1" || x == "hdmi2" || x == "hdmi3" || x == "hdmi4");'
+#         #     then:
+#         #       - lambda: |-
+#         #           id(text_sensor_last_source).publish_state(x);
 
-        # 2. Check if TV is OFF and needs to Wake First
-        - if:
-            condition:
-              lambda: 'return id(tv_active_source).current_option() == "tv_off" && x != "tv_off";'
-            then:
-              - lambda: |-
-                  uint8_t pwr_bytes[7] = {8, 34, 0, 0, 0, 2, 212};
-                  id(rs232).write_array(pwr_bytes, 7);
-                  id(rs232).flush();
-              - delay: 2500ms
+#         # 2. Check if TV is OFF and needs to Wake First
+#         - if:
+#             condition:
+#               lambda: 'return id(tv_active_source).current_option() == "tv_off" && x != "tv_off";'
+#             then:
+#               - lambda: |-
+#                   uint8_t pwr_bytes[7] = {8, 34, 0, 0, 0, 2, 212};
+#                   id(rs232).write_array(pwr_bytes, 7);
+#                   id(rs232).flush();
+#               - delay: 2500ms
 
-        # 3. Transmit Target RS-232 Bytes
-        - lambda: |-
-            if (x == "art" && id(tv_art_mode_sensor).state) {
-              ESP_LOGI("select", "TV is already in Art Mode — skipping RS-232 transmit.");
-              id(tv_active_source)->publish_state("art");
-              return;
-            }
+#         # 3. Transmit Target RS-232 Bytes
+#         - lambda: |-
+#             if (x == "art" && id(tv_art_mode_sensor).state) {
+#               ESP_LOGI("select", "TV is already in Art Mode — skipping RS-232 transmit.");
+#               id(tv_active_source)->publish_state("art");
+#               return;
+#             }
             
-            uint8_t bytes[7] = {8, 34, 0, 0, 0, 0, 0};
+#             uint8_t bytes[7] = {8, 34, 0, 0, 0, 0, 0};
             
-            if (x == "tv_off") {
-              bytes[2] = 0; bytes[4] = 0; bytes[5] = 0; bytes[6] = 214;
-            } else if (x == "hdmi1") {
-              bytes[2] = 10; bytes[4] = 5; bytes[5] = 0; bytes[6] = 199;
-            } else if (x == "hdmi2") {
-              bytes[2] = 10; bytes[4] = 5; bytes[5] = 1; bytes[6] = 198;
-            } else if (x == "hdmi3") {
-              bytes[2] = 10; bytes[4] = 5; bytes[5] = 2; bytes[6] = 197;
-            } else if (x == "hdmi4") {
-              bytes[2] = 10; bytes[4] = 5; bytes[5] = 3; bytes[6] = 196;
-            } else if (x == "art") {
-              bytes[2] = 13; bytes[4] = 0; bytes[5] = 2; bytes[6] = 199;
-            } else {
-              return;
-            }
+#             if (x == "tv_off") {
+#               bytes[2] = 0; bytes[4] = 0; bytes[5] = 0; bytes[6] = 214;
+#             } else if (x == "hdmi1") {
+#               bytes[2] = 10; bytes[4] = 5; bytes[5] = 0; bytes[6] = 199;
+#             } else if (x == "hdmi2") {
+#               bytes[2] = 10; bytes[4] = 5; bytes[5] = 1; bytes[6] = 198;
+#             } else if (x == "hdmi3") {
+#               bytes[2] = 10; bytes[4] = 5; bytes[5] = 2; bytes[6] = 197;
+#             } else if (x == "hdmi4") {
+#               bytes[2] = 10; bytes[4] = 5; bytes[5] = 3; bytes[6] = 196;
+#             } else if (x == "art") {
+#               bytes[2] = 13; bytes[4] = 0; bytes[5] = 2; bytes[6] = 199;
+#             } else {
+#               return;
+#             }
 
-            id(rs232).write_array(bytes, 7);
+#             id(rs232).write_array(bytes, 7);
