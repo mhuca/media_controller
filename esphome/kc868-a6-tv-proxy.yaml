@@ -57,40 +57,25 @@ uart:
               // Match Power ON: 08.22.00.00.00.02.D4
               if (bytes[0] == 0x08 && bytes[1] == 0x22 && bytes[2] == 0x00 && bytes[5] == 0x02) {
                 ESP_LOGI("exlink_parser", "Confirmed TV Power State: ON");
-                //id(tv_power_sensor).publish_state(true);
               }
               // Match Power OFF: 08.22.00.00.00.01.D5
               else if (bytes[0] == 0x08 && bytes[1] == 0x22 && bytes[2] == 0x00 && bytes[5] == 0x01) {
                 ESP_LOGI("exlink_parser", "Confirmed TV Power State: OFF");
-                //id(tv_power_sensor).publish_state(false);
-                //id(tv_active_source).publish_state("tv_off");
               }
               // Match HDMI 1: 08.22.0A.00.05.00.C7
               else if (bytes[0] == 0x08 && bytes[1] == 0x22 && bytes[2] == 0x0A && bytes[4] == 0x05 && bytes[5] == 0x00) {
-                //id(text_sensor_last_source).publish_state("hdmi1");
-                //id(tv_active_source).publish_state("hdmi1");
-                //id(tv_power_sensor).publish_state(true);
                 ESP_LOGI("exlink_parser", "Confirmed Active Source: HDMI 1");
               }
               // Match HDMI 2: 08.22.0A.00.05.01.C6
               else if (bytes[0] == 0x08 && bytes[1] == 0x22 && bytes[2] == 0x0A && bytes[4] == 0x05 && bytes[5] == 0x01) {
-                //id(text_sensor_last_source).publish_state("hdmi2");
-                //id(tv_active_source).publish_state("hdmi2");
-                //id(tv_power_sensor).publish_state(true);
                 ESP_LOGI("exlink_parser", "Confirmed Active Source: HDMI 2");
               }
               // Match HDMI 3: 08.22.0A.00.05.02.C5
               else if (bytes[0] == 0x08 && bytes[1] == 0x22 && bytes[2] == 0x0A && bytes[4] == 0x05 && bytes[5] == 0x02) {
-                //id(text_sensor_last_source).publish_state("hdmi3");
-                //id(tv_active_source).publish_state("hdmi3");
-                //id(tv_power_sensor).publish_state(true);
                 ESP_LOGI("exlink_parser", "Confirmed Active Source: HDMI 3");
               }
               // Match HDMI 4: 08.22.0A.00.05.03.C4
               else if (bytes[0] == 0x08 && bytes[1] == 0x22 && bytes[2] == 0x0A && bytes[4] == 0x05 && bytes[5] == 0x03) {
-                //id(text_sensor_last_source).publish_state("hdmi4");
-               // id(tv_active_source).publish_state("hdmi4");
-                //id(tv_power_sensor).publish_state(true);
                 ESP_LOGI("exlink_parser", "Confirmed Active Source: HDMI 4");
               }
             }
@@ -101,51 +86,9 @@ serial_proxy:
     name: Samsung Frame Serial
     port_type: RS232
 
-# text_sensor:
-#   - platform: template
-#     id: text_sensor_last_source
-#     name: "Last Active Source"
-#     icon: "mdi:history"
-
         
 api:
   actions:
-    # - action: set_power_state
-    #   variables:
-    #     to_state: bool
-    #   then:
-    #     - if:
-    #         condition:
-    #           lambda: 'return id(tv_power_sensor).state != to_state;'
-    #         then:
-    #           - lambda: id(tv_power_sensor).publish_state(to_state);
-    #           # Log power state invocation to Home Assistant Logbook
-    #           - homeassistant.service:
-    #               service: logbook.log
-    #               data:
-    #                 name: "KC868 TV Proxy"
-    #                 message: !lambda |-
-    #                   return "API set_power_state called: " + std::string(to_state ? "ON" : "OFF");
-    #                 entity_id: !lambda |-
-    #                   return "binary_sensor." + std::string("${area_id}_${node_name}_power_state");
-    #           - if:
-    #               condition:
-    #                 not:
-    #                   lambda: return to_state;
-    #               then:
-    #                 - binary_sensor.template.publish:
-    #                     id: tv_art_mode_sensor
-    #                     state: false
-    #                 - lambda: id(tv_active_source).publish_state("tv_off");
-                  # else: 
-                  #   - lambda: |-
-                  #       std::string restore_src = id(text_sensor_last_source).state;
-                  #       if (restore_src == "tv_off" || restore_src == "art" || restore_src.empty() || restore_src == "Unknown") {
-                  #         restore_src = "hdmi3"; // Default fallback
-                  #         id(text_sensor_last_source).publish_state(restore_src);
-                  #       }
-                  #       id(tv_active_source).publish_state(restore_src);
-
     - action: set_art_mode_state
       variables:
         to_state: bool
@@ -158,25 +101,14 @@ api:
                   id: tv_art_mode_sensor
                   state: !lambda return to_state;
               # Log art mode state invocation to Home Assistant Logbook
-              - homeassistant.service:
-                  service: logbook.log
+              - homeassistant.action:
+                  action: logbook.log
                   data:
                     name: "KC868 TV Proxy"
                     message: !lambda |-
                       return "API set_art_mode_state called: " + std::string(to_state ? "ON" : "OFF");
                     entity_id: !lambda |-
                       return "binary_sensor." + std::string("${area_id}_${node_name}_art_mode");
-              # - if:
-              #     condition:
-              #       lambda: return to_state;
-              #     then:
-              #       - lambda: 'id(tv_active_source).publish_state("art");'
-                  # else:
-                  #   - if:
-                  #       condition:
-                  #         lambda: return id(tv_power_sensor).state;
-                  #       then:
-                  #         - lambda: 'id(tv_active_source).publish_state(id(text_sensor_last_source).state);'
 
     - action: send_command
       variables:
@@ -226,6 +158,7 @@ pcf8574:
     address: 0x22
   - id: outputs
     address: 0x24
+    
 button:
   - platform: template
     name: "Samsung Frame Art Mode Toggle"
@@ -244,12 +177,6 @@ binary_sensor:
     device_class: power
     icon: "mdi:panorama-outline"
     
-  # - platform: template
-  #   name: "Power State"
-  #   id: tv_power_sensor
-  #   device_class: power
-  #   icon: "mdi:power"
-
   - platform: gpio
     name: "KC868-A6-IN-1"
     pin:
@@ -342,71 +269,3 @@ switch:
       number: 5
       mode: OUTPUT
       inverted: true
-
-# select:
-#   - platform: template
-#     name: "Active Source"
-#     id: tv_active_source
-#     icon: "mdi:hdmi-port"
-#     optimistic: false
-#     initial_option: "hdmi3"
-#     restore_value: true
-#     options:
-#       - "tv_off"
-#       - "hdmi1"
-#       - "hdmi2"
-#       - "hdmi3"
-#       - "hdmi4"
-#       - "art"
-#     set_action:
-#       then:
-#         - logger.log:
-#             format: ">>> ESPHome TV Source Selected: %s"
-#             args: ["x.c_str()"]
-        
-#         # 1. Store previous HDMI source state using the text sensor
-#         # - if:
-#         #     condition:
-#         #       lambda: 'return (x == "hdmi1" || x == "hdmi2" || x == "hdmi3" || x == "hdmi4");'
-#         #     then:
-#         #       - lambda: |-
-#         #           id(text_sensor_last_source).publish_state(x);
-
-#         # 2. Check if TV is OFF and needs to Wake First
-#         - if:
-#             condition:
-#               lambda: 'return id(tv_active_source).current_option() == "tv_off" && x != "tv_off";'
-#             then:
-#               - lambda: |-
-#                   uint8_t pwr_bytes[7] = {8, 34, 0, 0, 0, 2, 212};
-#                   id(rs232).write_array(pwr_bytes, 7);
-#                   id(rs232).flush();
-#               - delay: 2500ms
-
-#         # 3. Transmit Target RS-232 Bytes
-#         - lambda: |-
-#             if (x == "art" && id(tv_art_mode_sensor).state) {
-#               ESP_LOGI("select", "TV is already in Art Mode — skipping RS-232 transmit.");
-#               id(tv_active_source)->publish_state("art");
-#               return;
-#             }
-            
-#             uint8_t bytes[7] = {8, 34, 0, 0, 0, 0, 0};
-            
-#             if (x == "tv_off") {
-#               bytes[2] = 0; bytes[4] = 0; bytes[5] = 0; bytes[6] = 214;
-#             } else if (x == "hdmi1") {
-#               bytes[2] = 10; bytes[4] = 5; bytes[5] = 0; bytes[6] = 199;
-#             } else if (x == "hdmi2") {
-#               bytes[2] = 10; bytes[4] = 5; bytes[5] = 1; bytes[6] = 198;
-#             } else if (x == "hdmi3") {
-#               bytes[2] = 10; bytes[4] = 5; bytes[5] = 2; bytes[6] = 197;
-#             } else if (x == "hdmi4") {
-#               bytes[2] = 10; bytes[4] = 5; bytes[5] = 3; bytes[6] = 196;
-#             } else if (x == "art") {
-#               bytes[2] = 13; bytes[4] = 0; bytes[5] = 2; bytes[6] = 199;
-#             } else {
-#               return;
-#             }
-
-#             id(rs232).write_array(bytes, 7);
