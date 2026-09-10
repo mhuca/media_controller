@@ -67,28 +67,28 @@ uart:
               }
               // Match HDMI 1: 08.22.0A.00.05.00.C7
               else if (bytes[0] == 0x08 && bytes[1] == 0x22 && bytes[2] == 0x0A && bytes[4] == 0x05 && bytes[5] == 0x00) {
-                id(text_sensor_last_source).publish_state("hdmi1");
+                //id(text_sensor_last_source).publish_state("hdmi1");
                 id(tv_active_source).publish_state("hdmi1");
                 id(tv_power_sensor).publish_state(true);
                 ESP_LOGI("exlink_parser", "Confirmed Active Source: HDMI 1");
               }
               // Match HDMI 2: 08.22.0A.00.05.01.C6
               else if (bytes[0] == 0x08 && bytes[1] == 0x22 && bytes[2] == 0x0A && bytes[4] == 0x05 && bytes[5] == 0x01) {
-                id(text_sensor_last_source).publish_state("hdmi2");
+                //id(text_sensor_last_source).publish_state("hdmi2");
                 id(tv_active_source).publish_state("hdmi2");
                 id(tv_power_sensor).publish_state(true);
                 ESP_LOGI("exlink_parser", "Confirmed Active Source: HDMI 2");
               }
               // Match HDMI 3: 08.22.0A.00.05.02.C5
               else if (bytes[0] == 0x08 && bytes[1] == 0x22 && bytes[2] == 0x0A && bytes[4] == 0x05 && bytes[5] == 0x02) {
-                id(text_sensor_last_source).publish_state("hdmi3");
+                //id(text_sensor_last_source).publish_state("hdmi3");
                 id(tv_active_source).publish_state("hdmi3");
                 id(tv_power_sensor).publish_state(true);
                 ESP_LOGI("exlink_parser", "Confirmed Active Source: HDMI 3");
               }
               // Match HDMI 4: 08.22.0A.00.05.03.C4
               else if (bytes[0] == 0x08 && bytes[1] == 0x22 && bytes[2] == 0x0A && bytes[4] == 0x05 && bytes[5] == 0x03) {
-                id(text_sensor_last_source).publish_state("hdmi4");
+                //id(text_sensor_last_source).publish_state("hdmi4");
                 id(tv_active_source).publish_state("hdmi4");
                 id(tv_power_sensor).publish_state(true);
                 ESP_LOGI("exlink_parser", "Confirmed Active Source: HDMI 4");
@@ -137,14 +137,14 @@ api:
                         id: tv_art_mode_sensor
                         state: false
                     - lambda: id(tv_active_source).publish_state("tv_off");
-                  else: 
-                    - lambda: |-
-                        std::string restore_src = id(text_sensor_last_source).state;
-                        if (restore_src == "tv_off" || restore_src == "art" || restore_src.empty() || restore_src == "Unknown") {
-                          restore_src = "hdmi3"; // Default fallback
-                          id(text_sensor_last_source).publish_state(restore_src);
-                        }
-                        id(tv_active_source).publish_state(restore_src);
+                  # else: 
+                  #   - lambda: |-
+                  #       std::string restore_src = id(text_sensor_last_source).state;
+                  #       if (restore_src == "tv_off" || restore_src == "art" || restore_src.empty() || restore_src == "Unknown") {
+                  #         restore_src = "hdmi3"; // Default fallback
+                  #         id(text_sensor_last_source).publish_state(restore_src);
+                  #       }
+                  #       id(tv_active_source).publish_state(restore_src);
 
     - action: set_art_mode_state
       variables:
@@ -365,12 +365,12 @@ select:
             args: ["x.c_str()"]
         
         # 1. Store previous HDMI source state using the text sensor
-        - if:
-            condition:
-              lambda: 'return (x == "hdmi1" || x == "hdmi2" || x == "hdmi3" || x == "hdmi4");'
-            then:
-              - lambda: |-
-                  id(text_sensor_last_source).publish_state(x);
+        # - if:
+        #     condition:
+        #       lambda: 'return (x == "hdmi1" || x == "hdmi2" || x == "hdmi3" || x == "hdmi4");'
+        #     then:
+        #       - lambda: |-
+        #           id(text_sensor_last_source).publish_state(x);
 
         # 2. Check if TV is OFF and needs to Wake First
         - if:
