@@ -52,7 +52,7 @@ uart:
         bytes: 7       # Samsung Ex-Link status/ack responses are 7 bytes long
       sequence:
         - lambda: |-
-            ESP_LOGD("exlink_raw", "Rx bytes: %s", format_hex_pretty(bytes).c_str());
+            ESP_LOGD("exlink_raw", "RX bytes: %s", format_hex_pretty(bytes).c_str());
             if (bytes.size() == 7) {
               // Match Power ON: 08.22.00.00.00.02.D4
               if (bytes[0] == 0x08 && bytes[1] == 0x22 && bytes[2] == 0x00 && bytes[5] == 0x02) {
