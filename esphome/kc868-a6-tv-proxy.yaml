@@ -111,6 +111,7 @@ serial_proxy:
 #                       return "binary_sensor." + std::string("${area_id}_${node_name}_art_mode");
 # 1. Update state storage variable without firing turn_on/turn_off actions
 api:
+  max_connections: 8
   actions:
     - action: set_art_mode_state
       variables:
