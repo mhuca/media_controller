@@ -262,16 +262,25 @@ switch:
       return id(tv_art_mode_sensor).state;
 
     # Execute RS232 write on turn_on call
+    # Only transmit RS232 if the switch is currently OFF
     turn_on_action:
-      - lambda: |-
-          uint8_t pwr_bytes[7] = {8, 34, 13, 0, 0, 2, 199};
-          id(rs232).write_array(pwr_bytes, 7);
+      - if:
+          condition:
+            lambda: 'return !id(tv_art_mode_sensor).state;'
+          then:
+            - lambda: |-
+                uint8_t pwr_bytes[7] = {8, 34, 13, 0, 0, 2, 199};
+                id(rs232).write_array(pwr_bytes, 7);
 
-    # Execute RS232 write on turn_off call
+    # Only transmit RS232 if the switch is currently ON
     turn_off_action:
-      - lambda: |-
-          uint8_t pwr_bytes[7] = {8, 34, 13, 0, 0, 2, 199};
-          id(rs232).write_array(pwr_bytes, 7);
+      - if:
+          condition:
+            lambda: 'return id(tv_art_mode_sensor).state;'
+          then:
+            - lambda: |-
+                uint8_t pwr_bytes[7] = {8, 34, 13, 0, 0, 2, 199};
+                id(rs232).write_array(pwr_bytes, 7);
   - platform: gpio
     name: "KC868-A6-RELAY-1"
     id: relay_1
