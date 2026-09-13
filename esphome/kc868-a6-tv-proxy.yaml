@@ -87,6 +87,29 @@ serial_proxy:
     port_type: RS232
 
         
+# api:
+#   actions:
+#     - action: set_art_mode_state
+#       variables:
+#         to_state: bool
+#       then: 
+#         - if:
+#             condition:
+#               lambda: 'return id(tv_art_mode_sensor).state != to_state;'
+#             then:
+#               - binary_sensor.template.publish:
+#                   id: tv_art_mode_sensor
+#                   state: !lambda return to_state;
+#               # Log art mode state invocation to Home Assistant Logbook
+#               - homeassistant.action:
+#                   action: logbook.log
+#                   data:
+#                     name: "KC868 TV Proxy"
+#                     message: !lambda |-
+#                       return "API set_art_mode_state called: " + std::string(to_state ? "ON" : "OFF");
+#                     entity_id: !lambda |-
+#                       return "binary_sensor." + std::string("${area_id}_${node_name}_art_mode");
+# 1. Update state storage variable without firing turn_on/turn_off actions
 api:
   actions:
     - action: set_art_mode_state
@@ -97,10 +120,12 @@ api:
             condition:
               lambda: 'return id(tv_art_mode_sensor).state != to_state;'
             then:
+              # Publish new state directly to the backing binary sensor without triggering turn_on/turn_off
               - binary_sensor.template.publish:
                   id: tv_art_mode_sensor
                   state: !lambda return to_state;
-              # Log art mode state invocation to Home Assistant Logbook
+
+              # Log state sync to HA Logbook
               - homeassistant.action:
                   action: logbook.log
                   data:
@@ -108,8 +133,8 @@ api:
                     message: !lambda |-
                       return "API set_art_mode_state called: " + std::string(to_state ? "ON" : "OFF");
                     entity_id: !lambda |-
-                      return "binary_sensor." + std::string("${area_id}_${node_name}_art_mode");
-
+                      return "switch." + std::string("${area_id}_${node_name}_samsung_frame_art_mode");
+                      
     - action: send_command
       variables:
         b1: int
@@ -158,17 +183,23 @@ pcf8574:
     address: 0x22
   - id: outputs
     address: 0x24
-    
-button:
-  - platform: template
-    name: "Samsung Frame Art Mode Toggle"
-    id: button_art_mode_toggle
-    icon: "mdi:palette"
-    on_press:
-      then:
-        - lambda: |-
-            uint8_t pwr_bytes[7] = {8, 34, 13, 0, 0, 2, 199};
-            id(rs232).write_array(pwr_bytes, 7);
+
+globals:
+  - id: art_mode_state
+    type: bool
+    initial_value: 'false'
+
+          
+# button:
+#   - platform: template
+#     name: "Samsung Frame Art Mode Toggle"
+#     id: button_art_mode_toggle
+#     icon: "mdi:palette"
+#     on_press:
+#       then:
+#         - lambda: |-
+#             uint8_t pwr_bytes[7] = {8, 34, 13, 0, 0, 2, 199};
+#             id(rs232).write_array(pwr_bytes, 7);
             
 binary_sensor:
   - platform: template
@@ -221,6 +252,26 @@ binary_sensor:
       inverted: true
 
 switch:
+  - platform: template
+    name: "Samsung Frame Art Mode"
+    id: tv_art_mode_switch
+    icon: "mdi:palette"
+    
+    # Read state directly from the backing binary_sensor
+    lambda: |-
+      return id(tv_art_mode_sensor).state;
+
+    # Execute RS232 write on turn_on call
+    turn_on_action:
+      - lambda: |-
+          uint8_t pwr_bytes[7] = {8, 34, 13, 0, 0, 2, 199};
+          id(rs232).write_array(pwr_bytes, 7);
+
+    # Execute RS232 write on turn_off call
+    turn_off_action:
+      - lambda: |-
+          uint8_t pwr_bytes[7] = {8, 34, 13, 0, 0, 2, 199};
+          id(rs232).write_array(pwr_bytes, 7);
   - platform: gpio
     name: "KC868-A6-RELAY-1"
     id: relay_1
