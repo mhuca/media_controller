@@ -49,24 +49,38 @@ uart:
       direction: BOTH
       dummy_receiver: false
       after:
-        bytes: 7       # Samsung Ex-Link status/ack responses are 7 bytes long
+        timeout: 20ms     # Intercept based on packet silence rather than strict byte count
       sequence:
         - lambda: |-
             ESP_LOGD("exlink_raw", "RX bytes: %s", format_hex_pretty(bytes).c_str());
-            if (bytes.size() == 7) {
-              // Extract status response: F0.00.00.00.F1.[STATUS].00
-              if (bytes[0] == 0xF0 && bytes[1] == 0x00 && bytes[4] == 0xF1) {
-                uint8_t status_byte = bytes[5];
-                id(tv_raw_power_status).publish_state(status_byte);
+
+            // Scan buffer for status response header (F0 00 ... F1)
+            for (size_t i = 0; i + 6 < bytes.size(); i++) {
+              if (bytes[i] == 0xF0 && bytes[i+1] == 0x00 && bytes[i+4] == 0xF1) {
+                uint8_t status_byte = bytes[i+5];
                 
-                // Status 0x05 = Art Mode
-                bool is_art = (status_byte == 0x05);
+                // Publish raw numeric status (0x00=OFF, 0x01=ON, 0x04/0x05=ART)
+                id(tv_raw_power_status).publish_state(status_byte);
+
+                // Both 0x04 and 0x05 denote Art/Ambient state on Ex-Link Frame models
+                bool is_art = (status_byte == 0x04 || status_byte == 0x05);
+                
                 if (id(tv_art_mode_sensor).state != is_art) {
                   id(tv_art_mode_sensor).publish_state(is_art);
-                  ESP_LOGI("exlink_parser", "Confirmed Art Mode State: %s", is_art ? "ON" : "OFF");
+                  ESP_LOGI("exlink_parser", "Confirmed Art Mode State: %s (Raw: 0x%02X)", is_art ? "ON" : "OFF", status_byte);
                 }
+                break;
               }
 
+              // Match Command ACK/Responses
+              if (bytes[i] == 0x08 && bytes[i+1] == 0x22) {
+                if (bytes[i+2] == 0x00 && bytes[i+5] == 0x02) {
+                  ESP_LOGI("exlink_parser", "Confirmed TV Power State: ON");
+                } else if (bytes[i+2] == 0x00 && bytes[i+5] == 0x01) {
+                  ESP_LOGI("exlink_parser", "Confirmed TV Power State: OFF");
+                }
+              }
+            
               // Match Power ON command response: 08.22.00.00.00.02.D4
               else if (bytes[0] == 0x08 && bytes[1] == 0x22 && bytes[2] == 0x00 && bytes[5] == 0x02) {
                 ESP_LOGI("exlink_parser", "Confirmed TV Power State: ON");
