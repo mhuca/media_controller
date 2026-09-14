@@ -54,11 +54,24 @@ uart:
         - lambda: |-
             ESP_LOGD("exlink_raw", "RX bytes: %s", format_hex_pretty(bytes).c_str());
             if (bytes.size() == 7) {
-              // Match Power ON: 08.22.00.00.00.02.D4
-              if (bytes[0] == 0x08 && bytes[1] == 0x22 && bytes[2] == 0x00 && bytes[5] == 0x02) {
+              // Extract status response: F0.00.00.00.F1.[STATUS].00
+              if (bytes[0] == 0xF0 && bytes[1] == 0x00 && bytes[4] == 0xF1) {
+                uint8_t status_byte = bytes[5];
+                id(tv_raw_power_status).publish_state(status_byte);
+                
+                // Status 0x05 = Art Mode
+                bool is_art = (status_byte == 0x05);
+                if (id(tv_art_mode_sensor).state != is_art) {
+                  id(tv_art_mode_sensor).publish_state(is_art);
+                  ESP_LOGI("exlink_parser", "Confirmed Art Mode State: %s", is_art ? "ON" : "OFF");
+                }
+              }
+
+              // Match Power ON command response: 08.22.00.00.00.02.D4
+              else if (bytes[0] == 0x08 && bytes[1] == 0x22 && bytes[2] == 0x00 && bytes[5] == 0x02) {
                 ESP_LOGI("exlink_parser", "Confirmed TV Power State: ON");
               }
-              // Match Power OFF: 08.22.00.00.00.01.D5
+              // Match Power OFF command response: 08.22.00.00.00.01.D5
               else if (bytes[0] == 0x08 && bytes[1] == 0x22 && bytes[2] == 0x00 && bytes[5] == 0x01) {
                 ESP_LOGI("exlink_parser", "Confirmed TV Power State: OFF");
               }
@@ -79,7 +92,6 @@ uart:
                 ESP_LOGI("exlink_parser", "Confirmed Active Source: HDMI 4");
               }
             }
-
 serial_proxy:
   - id: device_serial
     uart_id: rs232
@@ -87,29 +99,7 @@ serial_proxy:
     port_type: RS232
 
         
-# api:
-#   actions:
-#     - action: set_art_mode_state
-#       variables:
-#         to_state: bool
-#       then: 
-#         - if:
-#             condition:
-#               lambda: 'return id(tv_art_mode_sensor).state != to_state;'
-#             then:
-#               - binary_sensor.template.publish:
-#                   id: tv_art_mode_sensor
-#                   state: !lambda return to_state;
-#               # Log art mode state invocation to Home Assistant Logbook
-#               - homeassistant.action:
-#                   action: logbook.log
-#                   data:
-#                     name: "KC868 TV Proxy"
-#                     message: !lambda |-
-#                       return "API set_art_mode_state called: " + std::string(to_state ? "ON" : "OFF");
-#                     entity_id: !lambda |-
-#                       return "binary_sensor." + std::string("${area_id}_${node_name}_art_mode");
-# 1. Update state storage variable without firing turn_on/turn_off actions
+
 api:
   max_connections: 8
   actions:
@@ -121,12 +111,10 @@ api:
             condition:
               lambda: 'return id(tv_art_mode_sensor).state != to_state;'
             then:
-              # Publish new state directly to the backing binary sensor without triggering turn_on/turn_off
               - binary_sensor.template.publish:
                   id: tv_art_mode_sensor
                   state: !lambda return to_state;
 
-              # Log state sync to HA Logbook
               - homeassistant.action:
                   action: logbook.log
                   data:
@@ -201,13 +189,21 @@ globals:
 #         - lambda: |-
 #             uint8_t pwr_bytes[7] = {8, 34, 13, 0, 0, 2, 199};
 #             id(rs232).write_array(pwr_bytes, 7);
-            
+sensor:
+  - platform: template
+    name: "Samsung Frame Raw Power State"
+    id: tv_raw_power_status
+    accuracy_decimals: 0
+    internal: true
+
+
 binary_sensor:
   - platform: template
     name: "Art Mode"
     id: tv_art_mode_sensor
     device_class: power
     icon: "mdi:panorama-outline"
+
     
   - platform: gpio
     name: "KC868-A6-IN-1"
@@ -258,30 +254,42 @@ switch:
     id: tv_art_mode_switch
     icon: "mdi:palette"
     
-    # Read state directly from the backing binary_sensor
+    # Switch shows 'ON' when the binary sensor confirms Art Mode state (0x05)
     lambda: |-
       return id(tv_art_mode_sensor).state;
 
-    # Execute RS232 write on turn_on call
-    # Only transmit RS232 if the switch is currently OFF
     turn_on_action:
       - if:
           condition:
             lambda: 'return !id(tv_art_mode_sensor).state;'
           then:
-            - lambda: |-
-                uint8_t pwr_bytes[7] = {8, 34, 13, 0, 0, 2, 199};
-                id(rs232).write_array(pwr_bytes, 7);
+            # Step 1: If panel is completely powered OFF (status 0), send Power ON first
+            - if:
+                condition:
+                  lambda: 'return id(tv_raw_power_status).state == 0;'
+                then:
+                  - logger.log: "TV is OFF (state 0). Sending Power ON before entering Art Mode..."
+                  - lambda: |-
+                      uint8_t pwr_on[7] = {0x08, 0x22, 0x00, 0x00, 0x00, 0x02, 0xD4};
+                      id(rs232).write_array(pwr_on, 7);
+                  - delay: 1500ms
 
-    # Only transmit RS232 if the switch is currently ON
+            # Step 2: Send Art Mode payload
+            - logger.log: "Sending Art Mode ON payload..."
+            - lambda: |-
+                uint8_t art_cmd[7] = {0x08, 0x22, 0x0D, 0x00, 0x00, 0x02, 0xC7};
+                id(rs232).write_array(art_cmd, 7);
+
     turn_off_action:
       - if:
           condition:
             lambda: 'return id(tv_art_mode_sensor).state;'
           then:
+            # Exiting Art Mode returns the display to standard Video Mode (HDMI/TV source)
+            - logger.log: "Exiting Art Mode to Video Mode..."
             - lambda: |-
-                uint8_t pwr_bytes[7] = {8, 34, 13, 0, 0, 2, 199};
-                id(rs232).write_array(pwr_bytes, 7);
+                uint8_t video_cmd[7] = {0x08, 0x22, 0x0D, 0x00, 0x00, 0x00, 0xC9};
+                id(rs232).write_array(video_cmd, 7);
   - platform: gpio
     name: "KC868-A6-RELAY-1"
     id: relay_1
