@@ -32,6 +32,9 @@ esp32:
     type: esp-idf
     
 
+
+
+
 uart:
   - id: rs485
     tx_pin: GPIO27
@@ -49,63 +52,49 @@ uart:
       direction: BOTH
       dummy_receiver: false
       after:
-        timeout: 20ms     # Intercept based on packet silence rather than strict byte count
+        timeout: 10ms
       sequence:
         - lambda: |-
-            ESP_LOGD("exlink_raw", "RX bytes: %s", format_hex_pretty(bytes).c_str());
+            // Append incoming chunk to persistent buffer
+            id(rx_buffer).insert(id(rx_buffer).end(), bytes.begin(), bytes.end());
 
-            // Scan buffer for status response header (F0 00 ... F1)
-            for (size_t i = 0; i + 6 < bytes.size(); i++) {
-              if (bytes[i] == 0xF0 && bytes[i+1] == 0x00 && bytes[i+4] == 0xF1) {
-                uint8_t status_byte = bytes[i+5];
-                
-                // Publish raw numeric status (0x00=OFF, 0x01=ON, 0x04/0x05=ART)
-                id(tv_raw_power_status).publish_state(status_byte);
-
-                // Both 0x04 and 0x05 denote Art/Ambient state on Ex-Link Frame models
-                bool is_art = (status_byte == 0x04 || status_byte == 0x05);
-                
-                if (id(tv_art_mode_sensor).state != is_art) {
-                  id(tv_art_mode_sensor).publish_state(is_art);
-                  ESP_LOGI("exlink_parser", "Confirmed Art Mode State: %s (Raw: 0x%02X)", is_art ? "ON" : "OFF", status_byte);
-                }
-                break;
-              }
-
-              // Match Command ACK/Responses
-              if (bytes[i] == 0x08 && bytes[i+1] == 0x22) {
-                if (bytes[i+2] == 0x00 && bytes[i+5] == 0x02) {
-                  ESP_LOGI("exlink_parser", "Confirmed TV Power State: ON");
-                } else if (bytes[i+2] == 0x00 && bytes[i+5] == 0x01) {
-                  ESP_LOGI("exlink_parser", "Confirmed TV Power State: OFF");
-                }
-              }
-            
-              // Match Power ON command response: 08.22.00.00.00.02.D4
-              else if (bytes[0] == 0x08 && bytes[1] == 0x22 && bytes[2] == 0x00 && bytes[5] == 0x02) {
-                ESP_LOGI("exlink_parser", "Confirmed TV Power State: ON");
-              }
-              // Match Power OFF command response: 08.22.00.00.00.01.D5
-              else if (bytes[0] == 0x08 && bytes[1] == 0x22 && bytes[2] == 0x00 && bytes[5] == 0x01) {
-                ESP_LOGI("exlink_parser", "Confirmed TV Power State: OFF");
-              }
-              // Match HDMI 1: 08.22.0A.00.05.00.C7
-              else if (bytes[0] == 0x08 && bytes[1] == 0x22 && bytes[2] == 0x0A && bytes[4] == 0x05 && bytes[5] == 0x00) {
-                ESP_LOGI("exlink_parser", "Confirmed Active Source: HDMI 1");
-              }
-              // Match HDMI 2: 08.22.0A.00.05.01.C6
-              else if (bytes[0] == 0x08 && bytes[1] == 0x22 && bytes[2] == 0x0A && bytes[4] == 0x05 && bytes[5] == 0x01) {
-                ESP_LOGI("exlink_parser", "Confirmed Active Source: HDMI 2");
-              }
-              // Match HDMI 3: 08.22.0A.00.05.02.C5
-              else if (bytes[0] == 0x08 && bytes[1] == 0x22 && bytes[2] == 0x0A && bytes[4] == 0x05 && bytes[5] == 0x02) {
-                ESP_LOGI("exlink_parser", "Confirmed Active Source: HDMI 3");
-              }
-              // Match HDMI 4: 08.22.0A.00.05.03.C4
-              else if (bytes[0] == 0x08 && bytes[1] == 0x22 && bytes[2] == 0x0A && bytes[4] == 0x05 && bytes[5] == 0x03) {
-                ESP_LOGI("exlink_parser", "Confirmed Active Source: HDMI 4");
-              }
+            // Limit buffer size to prevent memory inflation
+            if (id(rx_buffer).size() > 256) {
+              id(rx_buffer).erase(id(rx_buffer).begin(), id(rx_buffer).end() - 64);
             }
+
+            // Parse response frames in rx_buffer
+            while (id(rx_buffer).size() >= 16) {
+              bool matched = false;
+              for (size_t i = 0; i <= id(rx_buffer).size() - 16; i++) {
+                // Match 16-byte Ex-Link Status Response: 03 0C F1 03 0C F5 08 F0 ... F1 [VAL]
+                if (id(rx_buffer)[i] == 0x03 && id(rx_buffer)[i+1] == 0x0C && id(rx_buffer)[i+2] == 0xF1 &&
+                    id(rx_buffer)[i+7] == 0xF0 && id(rx_buffer)[i+11] == 0xF1) {
+                  
+                  uint8_t poll_type = id(rx_buffer)[i+8];   // 0x00 = Power/Art Poll
+                  uint8_t status_val = id(rx_buffer)[i+12]; // State Value
+
+                  if (poll_type == 0x00) {
+                    id(tv_raw_power_status).publish_state(status_val);
+
+                    // 0x05 = Art Mode, 0x02 = TV Power ON (Video), 0x00/0x01 = Standby/Booting
+                    bool is_art = (status_val == 0x05);
+                    if (id(tv_art_mode_sensor).state != is_art) {
+                      id(tv_art_mode_sensor).publish_state(is_art);
+                      ESP_LOGI("exlink_parser", "Confirmed Art Mode: %s (Raw: 0x%02X)", is_art ? "ON" : "OFF", status_val);
+                    }
+                  }
+
+                  // Erase processed frame from buffer
+                  id(rx_buffer).erase(id(rx_buffer).begin(), id(rx_buffer).begin() + i + 16);
+                  matched = true;
+                  break;
+                }
+              }
+              if (!matched) break;
+            }
+
+    
 serial_proxy:
   - id: device_serial
     uart_id: rs232
@@ -191,7 +180,8 @@ globals:
   - id: art_mode_state
     type: bool
     initial_value: 'false'
-
+  - id: rx_buffer
+    type: std::vector<uint8_t>
           
 # button:
 #   - platform: template
