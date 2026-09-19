@@ -357,6 +357,7 @@ script:
           } else {
             ESP_LOGD("TIER2_EXEC", "API connected -> Tier 2 local execution suppressed.");
           }
+
       # - lambda: |-
       #     // Strict Guard: ONLY execute Tier 2 fallback logic if API is truly offline
       #     if (!id(glbl_api_is_connected)) {
@@ -403,22 +404,22 @@ script:
               ESP_LOGW("TIER2_DOUBLE", "Published Tier 2 Double-Click -> Fan Boost: %s", fan_topic.c_str());
             }
           }
-  # --- TIER 2 LIGHT WATCHDOG OFF TIMER ---
+
+    # --- TIER 2 LIGHT WATCHDOG OFF TIMER ---
   - id: tier2_light_off_timer
     mode: restart
     then:
       - delay: !lambda "return id(gpe_light_timeout) * 1000;"
       - lambda: |-
-          // Simple, clean boolean checks via globally tracked flags
           bool mqtt_online = (esphome::mqtt::global_mqtt_client != nullptr && esphome::mqtt::global_mqtt_client->is_connected());
-
+  
           if (!id(glbl_api_is_connected) && mqtt_online) {
             auto m = esphome::mqtt::global_mqtt_client;
             std::string light_topic = id(gpe_root_topic) + "/" + id(gpe_light_topic) + "/set";
             std::string light_payload;
             
-            // #if (id(gpe_scene_eligible) && id(gpe_use_scene) && id(light_off_scene_id) > 0) {
-            if (id(gpe_scene_eligible) && id(gpe_use_scene) ) {
+            // Only send scene_recall if a valid non-zero scene ID is configured
+            if (id(gpe_scene_eligible) && id(gpe_use_scene) && id(light_off_scene_id) > 0) {
               light_payload = "{\"scene_recall\": " + std::to_string(id(light_off_scene_id)) + "}";
             } else {
               light_payload = "{\"state\":\"OFF\"}";
@@ -429,6 +430,34 @@ script:
           } else {
             ESP_LOGI("TIER2_TIMER", "Light Watchdog Expired -> Ignored (API restored or MQTT down)");
           }
+
+          
+          # # --- TIER 2 LIGHT WATCHDOG OFF TIMER ---
+  # - id: tier2_light_off_timer
+  #   mode: restart
+  #   then:
+  #     - delay: !lambda "return id(gpe_light_timeout) * 1000;"
+  #     - lambda: |-
+  #         // Simple, clean boolean checks via globally tracked flags
+  #         bool mqtt_online = (esphome::mqtt::global_mqtt_client != nullptr && esphome::mqtt::global_mqtt_client->is_connected());
+
+  #         if (!id(glbl_api_is_connected) && mqtt_online) {
+  #           auto m = esphome::mqtt::global_mqtt_client;
+  #           std::string light_topic = id(gpe_root_topic) + "/" + id(gpe_light_topic) + "/set";
+  #           std::string light_payload;
+            
+  #           // #if (id(gpe_scene_eligible) && id(gpe_use_scene) && id(light_off_scene_id) > 0) {
+  #           if (id(gpe_scene_eligible) && id(gpe_use_scene) ) {
+  #             light_payload = "{\"scene_recall\": " + std::to_string(id(light_off_scene_id)) + "}";
+  #           } else {
+  #             light_payload = "{\"state\":\"OFF\"}";
+  #           }
+            
+  #           m->publish(light_topic, light_payload);
+  #           ESP_LOGI("TIER2_TIMER", "Light Watchdog Expired -> Deactivated %s", light_topic.c_str());
+  #         } else {
+  #           ESP_LOGI("TIER2_TIMER", "Light Watchdog Expired -> Ignored (API restored or MQTT down)");
+  #         }
 
   # --- TIER 2 FAN WATCHDOG OFF TIMER ---
   - id: tier2_fan_off_timer
