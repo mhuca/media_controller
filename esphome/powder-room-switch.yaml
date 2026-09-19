@@ -218,6 +218,7 @@ api:
   on_client_connected:
     then:
       - lambda: 'id(glbl_api_is_connected) = true;'
+      - script.stop: start_hardware_timer  # <--- CANCEL RUNNING BOOT TIMER
       - homeassistant.event:
           event: esphome.gpe_area_request_update
           data:
