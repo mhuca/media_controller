@@ -292,9 +292,6 @@ api:
                 area_id.c_str(), id(gpe_light_topic).c_str(), id(light_on_scene_id), id(gpe_fan_timeout));
             }
 
-# -----------------------------------------------------------------------------
-# Routing & Direct Execution Scripts
-# -----------------------------------------------------------------------------
 script:
   # --- TIER 2 ACTIVATION EXECUTION ---
   - id: execute_tier2_activation
