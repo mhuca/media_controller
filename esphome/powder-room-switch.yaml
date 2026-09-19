@@ -219,6 +219,8 @@ api:
     then:
       - lambda: 'id(glbl_api_is_connected) = true;'
       - script.stop: start_hardware_timer  # <--- CANCEL RUNNING BOOT TIMER
+      - script.stop: tier2_light_off_timer    # <--- Cancel Tier 2 light timer on API restore
+      - script.stop: tier2_fan_off_timer      # <--- Cancel Tier 2 fan timer on API restore
       - homeassistant.event:
           event: esphome.gpe_area_request_update
           data:
