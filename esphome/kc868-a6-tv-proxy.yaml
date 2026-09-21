@@ -19,21 +19,25 @@ esphome:
     priority: -100.0
     then:
       - lambda: |-
-          // Simple raw UDP socket listener on port 8888 (ESP-IDF native lwIP)
+          #include <lwip/udp.h>
+          
           static struct udp_pcb *pcb = udp_new();
-          udp_bind(pcb, IP_ADDR_ANY, 8888);
-          udp_recv(pcb, [](void *arg, struct udp_pcb *upcb, struct pbuf *p, const ip_addr_t *addr, u16_t port) {
-            if (p != NULL) {
-              std::string msg((char*)p->payload, p->len);
-              if (msg.find("ART_ON") != std::string::npos) {
-                id(tv_art_mode_sensor).publish_state(true);
-              } else if (msg.find("ART_OFF") != std::string::npos) {
-                id(tv_art_mode_sensor).publish_state(false);
+          if (pcb != NULL) {
+            udp_bind(pcb, IP_ADDR_ANY, 8888);
+            udp_recv(pcb, [](void *arg, struct udp_pcb *upcb, struct pbuf *p, const ip_addr_t *addr, u16_t port) {
+              if (p != NULL) {
+                std::string msg((char*)p->payload, p->len);
+                if (msg.find("ART_ON") != std::string::npos) {
+                  id(tv_art_mode_sensor).publish_state(true);
+                  ESP_LOGI("udp_confirm", "Art Mode state confirmed ON via UDP");
+                } else if (msg.find("ART_OFF") != std::string::npos) {
+                  id(tv_art_mode_sensor).publish_state(false);
+                  ESP_LOGI("udp_confirm", "Art Mode state confirmed OFF via UDP");
+                }
+                pbuf_free(p);
               }
-              pbuf_free(p);
-            }
-          }, NULL);
-
+            }, NULL);
+          }
           
 packages:
   - !include common/trusted.yaml
@@ -189,24 +193,7 @@ globals:
     type: bool
     initial_value: 'false'
 
-button:
-  - platform: template
-    name: "Confirm Art Mode ON"
-    id: confirm_art_mode_on
-    internal: false
-    on_press:
-      - binary_sensor.template.publish:
-          id: tv_art_mode_sensor
-          state: true
-
-  - platform: template
-    name: "Confirm Art Mode OFF"
-    id: confirm_art_mode_off
-    internal: false
-    on_press:
-      - binary_sensor.template.publish:
-          id: tv_art_mode_sensor
-          state: false          
+         
 # button:
 #   - platform: template
 #     name: "Samsung Frame Art Mode Toggle"
