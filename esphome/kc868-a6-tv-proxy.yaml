@@ -174,7 +174,7 @@ button:
   - platform: template
     name: "Confirm Art Mode ON"
     id: confirm_art_mode_on
-    internal: true
+    internal: false
     on_press:
       - binary_sensor.template.publish:
           id: tv_art_mode_sensor
@@ -183,7 +183,7 @@ button:
   - platform: template
     name: "Confirm Art Mode OFF"
     id: confirm_art_mode_off
-    internal: true
+    internal: false
     on_press:
       - binary_sensor.template.publish:
           id: tv_art_mode_sensor
