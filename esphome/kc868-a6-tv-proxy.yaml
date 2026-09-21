@@ -15,7 +15,26 @@ esphome:
   project:
     name: Teckin.SP10 
     version: "1.0"
+  on_boot:
+    priority: -100.0
+    then:
+      - lambda: |-
+          // Simple raw UDP socket listener on port 8888 (ESP-IDF native lwIP)
+          static struct udp_pcb *pcb = udp_new();
+          udp_bind(pcb, IP_ADDR_ANY, 8888);
+          udp_recv(pcb, [](void *arg, struct udp_pcb *upcb, struct pbuf *p, const ip_addr_t *addr, u16_t port) {
+            if (p != NULL) {
+              std::string msg((char*)p->payload, p->len);
+              if (msg.find("ART_ON") != std::string::npos) {
+                id(tv_art_mode_sensor).publish_state(true);
+              } else if (msg.find("ART_OFF") != std::string::npos) {
+                id(tv_art_mode_sensor).publish_state(false);
+              }
+              pbuf_free(p);
+            }
+          }, NULL);
 
+          
 packages:
   - !include common/trusted.yaml
 
