@@ -29,8 +29,10 @@ esp32:
   board: esp32dev
   variant: esp32
   framework:
-    type: esp-idf
-    
+    type: esp-idf  # or arduino, depending on your current setup
+    advanced:
+      minimum_chip_revision: "3.1"
+      sram1_as_iram: true  
 
 uart:
   - id: rs485
