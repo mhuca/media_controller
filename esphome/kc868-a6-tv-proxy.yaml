@@ -233,7 +233,12 @@ binary_sensor:
       number: 5
       mode: INPUT
       inverted: true
+      
+  - platform: status
+    name: "KC868-A6 TV Proxy Status"
+    id: proxy_status
 
+    
 switch:
   - platform: template
     name: "Samsung Frame Art Mode"
