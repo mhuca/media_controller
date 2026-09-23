@@ -185,6 +185,11 @@ globals:
 #             id(rs232).write_array(pwr_bytes, 7);
             
 binary_sensor:
+  - platform: homeassistant
+    id: ha_tv_status_sensor
+    entity_id: media_player.samsung_frame_2022
+
+  
   - platform: template
     name: "Art Mode"
     id: tv_art_mode_sensor
