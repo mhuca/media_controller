@@ -189,6 +189,7 @@ binary_sensor:
     id: ha_tv_status_sensor
     name: "TV Status"
     entity_id: media_player.samsung_frame_2022
+    internal: false
     on_state:
       - then:
         # State 'x' is boolean (false = OFF, true = ON)
