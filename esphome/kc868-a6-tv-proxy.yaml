@@ -188,6 +188,29 @@ binary_sensor:
   - platform: homeassistant
     id: ha_tv_status_sensor
     entity_id: media_player.samsung_frame_2022
+    on_state:
+      - then:
+        # State 'x' is boolean (false = OFF, true = ON)
+        # We only care when the TV turns OFF (x == false)
+        - if:
+            condition:
+              lambda: 'return !x;'
+            then:
+              # 1. Clear Art Mode if it was currently marked active
+              - if:
+                  condition:
+                    lambda: 'return id(tv_art_mode_sensor).state;'
+                  then:
+                    - binary_sensor.template.publish:
+                        id: tv_art_mode_sensor
+                        state: OFF
+
+              # 3. Log the passive state sync to HA Logbook
+              - homeassistant.action:
+                  action: logbook.log
+                  data:
+                    name: "KC868 TV Proxy"
+                    message: "TV Serial Proxy reported OFF. Passively cleared Art Mode."
 
   
   - platform: template
