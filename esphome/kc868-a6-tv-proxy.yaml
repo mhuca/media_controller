@@ -82,6 +82,8 @@ uart:
               }
             }
 
+            
+# Serial Proxy
 serial_proxy:
   - id: device_serial
     uart_id: rs232
