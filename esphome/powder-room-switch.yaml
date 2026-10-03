@@ -302,6 +302,12 @@ switch:
     output: relay_output
     restore_mode: ALWAYS_ON
     device_class: switch
+
+button:
+  - platform: template
+    name: Button
+    id: button_template_1
+    icon: "mdi:gesture-tap-button"
   
             
 script:
