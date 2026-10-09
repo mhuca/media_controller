@@ -310,9 +310,18 @@ switch:
           condition:
             lambda: 'return id(tv_art_mode_sensor).state;'
           then:
-            - lambda: |-
-                uint8_t pwr_bytes[7] = {8, 34, 13, 0, 0, 2, 199};
-                id(rs232).write_array(pwr_bytes, 7);
+            - if:
+                condition:
+                  # Only transmit toggle if TV is currently powered ON
+                  lambda: 'return id(ha_tv_status_sensor).state;'
+                then:
+                  - lambda: |-
+                      uint8_t art_mode_bytes[7] = {0x08, 0x22, 0x0D, 0x00, 0x00, 0x02, 0xC7};
+                      id(rs232).write_array(art_mode_bytes, 7);
+          # then:
+          #   - lambda: |-
+          #       uint8_t pwr_bytes[7] = {8, 34, 13, 0, 0, 2, 199};
+          #       id(rs232).write_array(pwr_bytes, 7);
   - platform: gpio
     name: "KC868-A6-RELAY-1"
     id: relay_1
