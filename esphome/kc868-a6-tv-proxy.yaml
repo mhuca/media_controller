@@ -116,7 +116,7 @@ api:
                     message: !lambda |-
                       return "API set_art_mode_state called: " + std::string(to_state ? "ON" : "OFF");
                     entity_id: !lambda |-
-                      return "switch." + std::string("${area_id}_${node_name}_samsung_frame_art_mode");
+                      return "binary_sensor." + std::string("${area_id}_${node_name}_art_mode");
                       
     - action: send_command
       variables:
@@ -209,13 +209,14 @@ binary_sensor:
                         id: tv_art_mode_sensor
                         state: OFF
 
-              # 3. Log the passive state sync to HA Logbook
-              - homeassistant.action:
-                  action: logbook.log
-                  data:
-                    name: "KC868 TV Proxy"
-                    message: "TV Serial Proxy reported OFF. Passively cleared Art Mode."
-
+                    # 3. Log the passive state sync to HA Logbook
+                    - homeassistant.action:
+                        action: logbook.log
+                        data:
+                          name: "KC868 TV Proxy"
+                          message: "Reported OFF. Passively cleared Art Mode."
+                          entity_id: !lambda |-
+                            return "binary_sensor." + std::string("${area_id}_${node_name}_art_mode");
   
   - platform: template
     name: "Art Mode"
@@ -320,7 +321,7 @@ switch:
                       data:
                         name: "KC868 TV Proxy"
                         message: !lambda |-
-                          return "Art Mode Switch Toggle Off Sent.";
+                          return "Art Mode Switch Toggle On Sent.";
                         entity_id: !lambda |-
                           return "switch." + std::string("${area_id}_${node_name}_samsung_frame_art_mode");
 
@@ -345,7 +346,7 @@ switch:
                       data:
                         name: "KC868 TV Proxy"
                         message: !lambda |-
-                          return "Art Mode Switch Toggle Art On sent.";
+                          return "Art Mode Switch Toggle Art Off sent.";
                         entity_id: !lambda |-
                           return "switch." + std::string("${area_id}_${node_name}_samsung_frame_art_mode");
           # then:
