@@ -298,11 +298,31 @@ switch:
                   - lambda: |-
                       uint8_t pwr_on_bytes[7] = {0x08, 0x22, 0x00, 0x00, 0x00, 0x02, 0xD4};
                       id(rs232).write_array(pwr_on_bytes, 7);
+                      
+                  # Log state sync to HA Logbook
+                  - homeassistant.action:
+                      action: logbook.log
+                      data:
+                        name: "KC868 TV Proxy"
+                        message: !lambda |-
+                          return "Art Mode Switch TV On sent.";
+                        entity_id: !lambda |-
+                          return "switch." + std::string("${area_id}_${node_name}_samsung_frame_art_mode");
                 else:
                   # TV is already ON in Normal Mode: Send Art Mode Toggle frame
                   - lambda: |-
                       uint8_t art_mode_bytes[7] = {0x08, 0x22, 0x0D, 0x00, 0x00, 0x02, 0xC7};
                       id(rs232).write_array(art_mode_bytes, 7);
+                      
+                  # Log state sync to HA Logbook
+                  - homeassistant.action:
+                      action: logbook.log
+                      data:
+                        name: "KC868 TV Proxy"
+                        message: !lambda |-
+                          return "Art Mode Switch Toggle Off Sent.";
+                        entity_id: !lambda |-
+                          return "switch." + std::string("${area_id}_${node_name}_samsung_frame_art_mode");
 
     # Only transmit RS232 if the switch is currently ON
     turn_off_action:
@@ -318,6 +338,16 @@ switch:
                   - lambda: |-
                       uint8_t art_mode_bytes[7] = {0x08, 0x22, 0x0D, 0x00, 0x00, 0x02, 0xC7};
                       id(rs232).write_array(art_mode_bytes, 7);
+                      
+                  # Log state sync to HA Logbook
+                  - homeassistant.action:
+                      action: logbook.log
+                      data:
+                        name: "KC868 TV Proxy"
+                        message: !lambda |-
+                          return "Art Mode Switch Toggle Art On sent.";
+                        entity_id: !lambda |-
+                          return "switch." + std::string("${area_id}_${node_name}_samsung_frame_art_mode");
           # then:
           #   - lambda: |-
           #       uint8_t pwr_bytes[7] = {8, 34, 13, 0, 0, 2, 199};
