@@ -117,6 +117,21 @@ api:
                       return "API set_art_mode_state called: " + std::string(to_state ? "ON" : "OFF");
                     entity_id: !lambda |-
                       return "binary_sensor." + std::string("${area_id}_${node_name}_art_mode");
+              
+              # Publish new state directly to the backing binary sensor without triggering turn_on/turn_off
+              - switch.template.publish:
+                  id: tv_art_mode_switch
+                  state: !lambda return to_state;
+
+              # Log state sync to HA Logbook
+              - homeassistant.action:
+                  action: logbook.log
+                  data:
+                    name: "KC868 TV Proxy"
+                    message: !lambda |-
+                      return "API set_art_mode_state called: " + std::string(to_state ? "ON" : "OFF");
+                    entity_id: !lambda |-
+                      return "switch." + std::string("${area_id}_${node_name}_samsung_frame_art_mode");
                       
     - action: send_command
       variables:
