@@ -114,7 +114,7 @@ api:
                   data:
                     name: "KC868 TV Proxy"
                     message: !lambda |-
-                      return "API set_art_mode_state called: " + std::string(to_state ? "ON" : "OFF");
+                      return "API set_art_mode_state sensor turned: " + std::string(to_state ? "ON" : "OFF");
                     entity_id: !lambda |-
                       return "binary_sensor." + std::string("${area_id}_${node_name}_art_mode");
               
@@ -129,7 +129,7 @@ api:
                   data:
                     name: "KC868 TV Proxy"
                     message: !lambda |-
-                      return "API set_art_mode_state called: " + std::string(to_state ? "ON" : "OFF");
+                      return "API set_art_mode_state switch turned: " + std::string(to_state ? "ON" : "OFF");
                     entity_id: !lambda |-
                       return "switch." + std::string("${area_id}_${node_name}_samsung_frame_art_mode");
                       
