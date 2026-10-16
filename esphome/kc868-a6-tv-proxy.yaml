@@ -207,6 +207,8 @@ binary_sensor:
     name: "TV Status"
     entity_id: media_player.samsung_frame_2022
     internal: false
+    filters:
+      - delayed_off: 2s  # Ignores brief dropouts of less than 2 seconds
     on_state:
       - then:
         # State 'x' is boolean (false = OFF, true = ON)
