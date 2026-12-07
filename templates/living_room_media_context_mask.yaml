@@ -1,0 +1,121 @@
+sensor:
+  - name: Living Room Media Context Mask
+    unique_id: living_room_media_context_mask
+    state: >-
+      {% set profile = 'select.living_room_media_scene' %}
+      {% set raw_roles = state_attr(profile, 'roles') %}
+      {% set roles = raw_roles if (raw_roles is defined and raw_roles is mapping) else {} %}
+      {% set avr = roles.get('audio_target', 'none') %}
+      {% set tv = roles.get('display_target', 'none') %}
+      {% set tv_status = roles.get('display_status', tv) %}
+      {% set atv = roles.get('media_target', 'none') %}
+
+      {% set is_avr_on = is_state(avr, 'on') %}
+      {% set is_tv_on = is_state(tv_status, 'on') %}
+      {% set scene_key = states(profile) | default('none', true) | lower | slugify %}
+      {% set raw_scenes = state_attr(profile, 'scenes') %}
+      {% set scenes_map = raw_scenes if (raw_scenes is defined and raw_scenes is mapping) else {} %}
+      {% set scene_entity = scenes_map.get(scene_key, 'none') %}
+
+      {% set raw_smap = state_attr(scene_entity, 'scene_map') if scene_entity != 'none' else {} %}
+      {% set smap = raw_smap if (raw_smap is defined and raw_smap is mapping) else {} %}
+
+      {% set t_avr_src = smap.get('avr_source', 'none') %}
+      {% set t_avr_snd = smap.get('sound', 'none') %}
+      {% set t_tv_src = smap.get('tv_source', 'none') %}
+      {% set t_atv_src = smap.get('app', smap.get('app_id','none')) %}
+
+      {% set curr_avr_src = state_attr(avr, 'source') | default('none', true) %}
+      {% set curr_avr_snd = state_attr(avr, 'sound_mode') | default('none', true) %}
+      {% set curr_tv_src = state_attr(tv, 'source') | default('none', true) %}
+      {% set curr_atv_src = state_attr(atv, 'app_name') | default('none', true) %}
+
+
+
+      {% set player_role = smap.get('player', 'media_target') %}
+      {% set req_player = roles.get(player_role, 'none') if player_role not in ['', 'none', none] else 'none' %}
+
+      {% set vinfo = state_attr(avr, 'video_information') %}
+      {% set raw_res = (vinfo.get('input_resolution', 'none') if (vinfo is defined and vinfo is mapping) else 'none') %}
+      {% set atv_has_signal = (curr_avr_src == 'AppleTV') and (raw_res != 'Unknown') %}
+
+      {% set avr_on = 1 if is_state(avr, 'on') else 0 %}
+      {% set tv_on = 2 if is_tv_on else 0 %}
+      {% if player_role == 'media_target' and req_player != 'none' %}
+        {% set media_on = 4 if (states(req_player) not in ['off', 'unavailable', 'unknown', 'none'] or atv_has_signal) else 0 %}
+      {% elif req_player != 'none' %}
+        {% set media_on = 4 if is_state(req_player, 'playing') else 0 %}
+      {% else %}
+        {% set media_on = 0 %}
+      {% endif %}
+      {% set atv_on = media_on %}
+
+      {% set avr_src_match = 8 if is_avr_on and (curr_avr_src == t_avr_src) else 0 %}
+      {% set avr_snd_match = 16 if is_avr_on and (curr_avr_snd == t_avr_snd) else 0 %}
+      {% set tv_src_match = 32 if is_tv_on and (curr_tv_src == t_tv_src) else 0 %}
+
+      {% set is_art = (curr_tv_src == 'art_mode') %}
+      {% set art_on = 0 if is_art else 0 %}
+      {% set vid_on = 0 if (is_state(tv_status, 'on') and not is_art) else 0 %}
+      {% set atv_src_match = 0 if (t_atv_src in ['', 'none', none]) or (curr_atv_src == t_atv_src) else 0 %}
+
+      {{ (avr_on + tv_on + atv_on + avr_src_match + avr_snd_match + tv_src_match + art_on + vid_on ) | int }}
+
+    attributes:
+      AVR_ON: 1
+      TV_ON: 2
+      MEDIA_PLAYER_ON: 4
+      AVR_SOURCE_MATCH: 8
+      AVR_SOUND_MATCH: 16
+      TV_SOURCE_MATCH: 32
+      ART_MODE_ON: 64
+      VIDEO_MODE_ON: 128
+      ATV_SOURCE_MATCH: 256
+
+  - name: Family Room Media Context Mask
+    unique_id: family_room_media_context_mask
+    state: >-
+      {% set profile = 'select.family_room_media_scene' %}
+      {% set roles = state_attr(profile, 'roles') or {} %}
+      {% set avr = roles.get('audio_target', 'none') %}
+      {% set tv = roles.get('display_target', 'none') %}
+      {% set tv_status = roles.get('display_status', tv) %}
+      {% set atv = roles.get('media_target', 'none') %}
+
+      {% set scene_key = states(profile) | default('none', true) | lower | slugify %}
+      {% set scenes_map = state_attr(profile, 'scenes') or {} %}
+      {% set scene_entity = scenes_map.get(scene_key, 'none') if scenes_map is mapping else 'none' %}
+
+      {% set smap = state_attr(scene_entity, 'scene_map') if scene_entity != 'none' else {} %}
+      {% set smap = smap if smap is mapping else {} %}
+
+      {% set t_avr_src = smap.get('avr_source', 'none') %}
+      {% set t_avr_snd = smap.get('sound', 'none') %}
+      {% set t_tv_src = smap.get('tv_source', 'none') %}
+
+      {% set curr_avr_src = state_attr(avr, 'source') | default('none', true) %}
+      {% set curr_avr_snd = state_attr(avr, 'sound_mode') | default('none', true) %}
+      {% set curr_tv_src = state_attr(tv, 'source') | default('none', true) %}
+
+      {% set avr_on = 1 if is_state(avr, 'on') else 0 %}
+      {% set tv_on = 2 if is_state(tv_status, 'on') else 0 %}
+      {% set atv_on = 4 if states(atv) not in ['off', 'unavailable', 'unknown', 'none'] else 0 %}
+
+      {% set avr_src_match = 8 if (t_avr_src in ['', 'none', none] or curr_avr_src == t_avr_src) else 0 %}
+      {% set avr_snd_match = 16 if (t_avr_snd in ['', 'none', none] or curr_avr_snd == t_avr_snd) else 0 %}
+      {% set tv_src_match = 32 if (t_tv_src in ['', 'none', none] or curr_tv_src == t_tv_src) else 0 %}
+
+      {% set is_art = (curr_tv_src == 'art_mode') %}
+      {% set art_on = 64 if is_art else 0 %}
+      {% set vid_on = 128 if (is_state(tv_status, 'on') and not is_art) else 0 %}
+
+      {{ (avr_on + tv_on + atv_on + avr_src_match + avr_snd_match + tv_src_match + art_on + vid_on) | int }}
+    attributes:
+      AVR_ON: 1
+      TV_ON: 2
+      MEDIA_PLAYER_ON: 4
+      AVR_SOURCE_MATCH: 8
+      AVR_SOUND_MATCH: 16
+      TV_SOURCE_MATCH: 32
+      ART_MODE_ON: 64
+      VIDEO_MODE_ON: 128

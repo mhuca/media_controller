@@ -1,0 +1,70 @@
+# These defaults match your original GPIO0 button and GPIO12 relay,
+# but can be overridden in your main device file!
+substitutions:
+  button_pin: GPIO0
+  relay_pin: "12"
+  event: switch_event
+  button: button
+
+# -----------------------------------------------------------------------------
+# Core Components for Communication (Essential for Safety & HA)
+# -----------------------------------------------------------------------------
+
+    
+# Enable web server for easy configuration access over the network
+web_server:
+  port: 80
+
+# The ultimate safety net for Wi-Fi issues
+captive_portal:
+  # This creates a fallback access point if Wi-Fi connection fails
+
+  
+globals:
+  - id: glbl_relay_state
+    type: bool
+    restore_value: true
+    initial_value: "false"
+  
+
+# -----------------------------------------------------------------------------
+# Outputs & Physical Inputs
+# -----------------------------------------------------------------------------
+output:
+  - id: relay_output
+    platform: gpio
+    pin:
+      number: ${relay_pin}
+
+binary_sensor:
+  - id: button_1
+    name: ${friendly_name} Button
+    platform: gpio
+    internal: true
+    entity_category: "diagnostic"
+    pin:
+      number: GPIO0
+      inverted: true
+
+# -----------------------------------------------------------------------------
+# Control Switches & Numbers
+# -----------------------------------------------------------------------------
+switch:
+  - id: hw_relay
+    platform: template
+    name: "Main Relay"
+    device_class: "switch"
+    disabled_by_default: true
+    restore_mode: RESTORE_DEFAULT_ON
+    entity_category: "config"
+    lambda: 'return id(glbl_relay_state);'
+    turn_on_action:
+      - output.turn_on: relay_output
+      - globals.set:
+          id: glbl_relay_state
+          value: "true"
+    turn_off_action:
+      - output.turn_off: relay_output
+      - globals.set:
+          id: glbl_relay_state
+          value: "false"

@@ -54,7 +54,7 @@ uart:
         bytes: 7       # Samsung Ex-Link status/ack responses are 7 bytes long
       sequence:
         - lambda: |-
-            ESP_LOGD("exlink_raw", "RX bytes: %s", format_hex_pretty(bytes).c_str());
+            // ESP_LOGD("exlink_raw", "RX bytes: %s", format_hex_pretty(bytes).c_str());
             if (bytes.size() == 7) {
               // Match Power ON: 08.22.00.00.00.02.D4
               if (bytes[0] == 0x08 && bytes[1] == 0x22 && bytes[2] == 0x00 && bytes[5] == 0x02) {
@@ -98,41 +98,21 @@ api:
     - action: set_art_mode_state
       variables:
         to_state: bool
-      then: 
-        - if:
-            condition:
-              lambda: 'return id(tv_art_mode_sensor).state != to_state;'
-            then:
-              # Publish new state directly to the backing binary sensor without triggering turn_on/turn_off
-              - binary_sensor.template.publish:
-                  id: tv_art_mode_sensor
-                  state: !lambda return to_state;
-
-              # Log state sync to HA Logbook
-              - homeassistant.action:
-                  action: logbook.log
-                  data:
-                    name: "KC868 TV Proxy"
-                    message: !lambda |-
-                      return "API set_art_mode_state sensor turned: " + std::string(to_state ? "ON" : "OFF");
-                    entity_id: !lambda |-
-                      return "binary_sensor." + std::string("${area_id}_${node_name}_art_mode");
-              
-              # Publish new state directly to the backing binary sensor without triggering turn_on/turn_off
-              - switch.template.publish:
-                  id: tv_art_mode_switch
-                  state: !lambda return to_state;
-
-              # Log state sync to HA Logbook
-              - homeassistant.action:
-                  action: logbook.log
-                  data:
-                    name: "KC868 TV Proxy"
-                    message: !lambda |-
-                      return "API set_art_mode_state switch turned: " + std::string(to_state ? "ON" : "OFF");
-                    entity_id: !lambda |-
-                      return "switch." + std::string("${area_id}_${node_name}_samsung_frame_art_mode");
-                      
+      then:
+        - switch.template.publish:
+            id: tv_art_mode_switch
+            state: !lambda return to_state;
+        - homeassistant.action:
+            action: logbook.log
+            data:
+              name: KC868 TV Proxy
+              message: !lambda 'return "API set_art_mode_state switch turned: " + std::string(to_state ? "ON" : "OFF") + " By: ESPHome";'
+              entity_id: !lambda return "switch." + std::string("${area_id}_${node_name}_samsung_frame_art_mode");
+        - lambda: |-
+            ESP_LOGD("tv_proxy", "API set_art_mode_state switch turned: %s By: ESPHome", to_state ? "ON" : "OFF");
+        - logger.log:
+            format: "API set_art_mode_state switch turned: %s By: ESPHome"
+            args: [ 'to_state ? "ON" : "OFF"' ]
     - action: send_command
       variables:
         b1: int
@@ -145,7 +125,14 @@ api:
       then:
         - logger.log:
             format: ">>> EX-LINK TX Bytes: [0x%02X, 0x%02X, 0x%02X, 0x%02X, 0x%02X, 0x%02X, 0x%02X]"
-            args: [ 'b1', 'b2', 'b3', 'b4', 'b5', 'b6', 'b7' ]
+            args: 
+              - (unsigned int)b1
+              - (unsigned int)b2
+              - (unsigned int)b3
+              - (unsigned int)b4
+              - (unsigned int)b5
+              - (unsigned int)b6
+              - (unsigned int)b7
         - uart.write:
             id: rs232
             data: !lambda |-
@@ -189,17 +176,7 @@ globals:
     type: bool
     initial_value: 'false'
 
-         
-# button:
-#   - platform: template
-#     name: "Samsung Frame Art Mode Toggle"
-#     id: button_art_mode_toggle
-#     icon: "mdi:palette"
-#     on_press:
-#       then:
-#         - lambda: |-
-#             uint8_t pwr_bytes[7] = {8, 34, 13, 0, 0, 2, 199};
-#             id(rs232).write_array(pwr_bytes, 7);
+   
             
 binary_sensor:
   - platform: homeassistant
@@ -207,39 +184,10 @@ binary_sensor:
     name: "TV Status"
     entity_id: media_player.samsung_frame_2022
     internal: false
+    icon: "mdi:television"
     filters:
-      - delayed_off: 4s  # Ignores brief dropouts of less than 2 seconds
-    on_state:
-      - then:
-        # State 'x' is boolean (false = OFF, true = ON)
-        # We only care when the TV turns OFF (x == false)
-        - if:
-            condition:
-              lambda: 'return !x;'
-            then:
-              # 1. Clear Art Mode if it was currently marked active
-              - if:
-                  condition:
-                    lambda: 'return id(tv_art_mode_sensor).state;'
-                  then:
-                    - binary_sensor.template.publish:
-                        id: tv_art_mode_sensor
-                        state: OFF
+      - settle: 10s
 
-                    # 3. Log the passive state sync to HA Logbook
-                    - homeassistant.action:
-                        action: logbook.log
-                        data:
-                          name: "KC868 TV Proxy"
-                          message: "Reported OFF. Passively cleared Art Mode."
-                          entity_id: !lambda |-
-                            return "binary_sensor." + std::string("${area_id}_${node_name}_art_mode");
-  
-  - platform: template
-    name: "Art Mode"
-    id: tv_art_mode_sensor
-    device_class: power
-    icon: "mdi:panorama-outline"
     
   - platform: gpio
     name: "KC868-A6-IN-1"
@@ -294,82 +242,65 @@ switch:
     name: "Samsung Frame Art Mode"
     id: tv_art_mode_switch
     icon: "mdi:palette"
-    
-    # Read state directly from the backing binary_sensor
-    lambda: |-
-      return id(tv_art_mode_sensor).state;
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_ON    
 
     # Execute RS232 write on turn_on call
     # Only transmit RS232 if the switch is currently OFF
     turn_on_action:
       - if:
           condition:
-            lambda: 'return !id(tv_art_mode_sensor).state;'
+            # Check if TV is currently powered OFF
+            lambda: 'return !id(ha_tv_status_sensor).state;'
           then:
-            - if:
-                condition:
-                  # Check if TV is currently powered OFF
-                  lambda: 'return !id(ha_tv_status_sensor).state;'
-                then:
-                  # TV is OFF: Send Power ON frame only
-                  # State sync will occur via API/Ex-Link confirmation
-                  - lambda: |-
-                      uint8_t pwr_on_bytes[7] = {0x08, 0x22, 0x00, 0x00, 0x00, 0x02, 0xD4};
-                      id(rs232).write_array(pwr_on_bytes, 7);
-                      
-                  # Log state sync to HA Logbook
-                  - homeassistant.action:
-                      action: logbook.log
-                      data:
-                        name: "KC868 TV Proxy"
-                        message: !lambda |-
-                          return "Art Mode Switch TV On sent.";
-                        entity_id: !lambda |-
-                          return "switch." + std::string("${area_id}_${node_name}_samsung_frame_art_mode");
-                else:
-                  # TV is already ON in Normal Mode: Send Art Mode Toggle frame
-                  - lambda: |-
-                      uint8_t art_mode_bytes[7] = {0x08, 0x22, 0x0D, 0x00, 0x00, 0x02, 0xC7};
-                      id(rs232).write_array(art_mode_bytes, 7);
-                      
-                  # Log state sync to HA Logbook
-                  - homeassistant.action:
-                      action: logbook.log
-                      data:
-                        name: "KC868 TV Proxy"
-                        message: !lambda |-
-                          return "Art Mode Switch Toggle On Sent.";
-                        entity_id: !lambda |-
-                          return "switch." + std::string("${area_id}_${node_name}_samsung_frame_art_mode");
+            # TV is OFF: Send Power ON frame only
+            # State sync will occur via API/Ex-Link confirmation
+            - lambda: |-
+                uint8_t pwr_on_bytes[7] = {0x08, 0x22, 0x00, 0x00, 0x00, 0x02, 0xD4};
+                id(rs232).write_array(pwr_on_bytes, 7);
+                
+            # Log state sync to HA Logbook
+            - homeassistant.action:
+                action: logbook.log
+                data:
+                  name: "KC868 TV Proxy"
+                  message: !lambda |-
+                    return "Art Mode Switch TV On sent. By: ESPHome";
+                  entity_id: !lambda |-
+                    return "switch." + std::string("${area_id}_${node_name}_samsung_frame_art_mode");
+          else:
+            # TV is already ON in Normal Mode: Send Art Mode Toggle frame
+            - lambda: |-
+                uint8_t art_mode_bytes[7] = {0x08, 0x22, 0x0D, 0x00, 0x00, 0x02, 0xC7};
+                id(rs232).write_array(art_mode_bytes, 7);
+                
+            # Log state sync to HA Logbook
+            - homeassistant.action:
+                action: logbook.log
+                data:
+                  name: "KC868 TV Proxy"
+                  message: !lambda |-
+                    return "Art Mode Switch Toggle On Sent. By: ESPHome";
+                  entity_id: !lambda |-
+                    return "switch." + std::string("${area_id}_${node_name}_samsung_frame_art_mode");
 
     # Only transmit RS232 if the switch is currently ON
     turn_off_action:
-      - if:
-          condition:
-            lambda: 'return id(tv_art_mode_sensor).state;'
-          then:
-            - if:
-                condition:
-                  # Only transmit toggle if TV is currently powered ON
-                  lambda: 'return id(ha_tv_status_sensor).state;'
-                then:
-                  - lambda: |-
-                      uint8_t art_mode_bytes[7] = {0x08, 0x22, 0x0D, 0x00, 0x00, 0x02, 0xC7};
-                      id(rs232).write_array(art_mode_bytes, 7);
-                      
-                  # Log state sync to HA Logbook
-                  - homeassistant.action:
-                      action: logbook.log
-                      data:
-                        name: "KC868 TV Proxy"
-                        message: !lambda |-
-                          return "Art Mode Switch Toggle Art Off sent.";
-                        entity_id: !lambda |-
-                          return "switch." + std::string("${area_id}_${node_name}_samsung_frame_art_mode");
-          # then:
-          #   - lambda: |-
-          #       uint8_t pwr_bytes[7] = {8, 34, 13, 0, 0, 2, 199};
-          #       id(rs232).write_array(pwr_bytes, 7);
+      - lambda: |-
+          uint8_t art_mode_bytes[7] = {0x08, 0x22, 0x0D, 0x00, 0x00, 0x02, 0xC7};
+          id(rs232).write_array(art_mode_bytes, 7);
+          
+      # Log state sync to HA Logbook
+      - homeassistant.action:
+          action: logbook.log
+          data:
+            name: "KC868 TV Proxy"
+            message: !lambda |-
+              return "Art Mode Switch Toggle Art Off sent. By: ESPHome";
+            entity_id: !lambda |-
+              return "switch." + std::string("${area_id}_${node_name}_samsung_frame_art_mode");
+
+              
   - platform: gpio
     name: "KC868-A6-RELAY-1"
     id: relay_1

@@ -1,0 +1,38 @@
+
+sensor:
+  - name: "Washing Machine State"
+    unique_id: washing_machine_state
+    icon: mdi:washing-machine
+    state: >
+      {% set power = states('sensor.washing_machine_12_1min') | float(0) %}
+      {% set current_state = states('sensor.washing_machine_state') %}
+      {% if power > 250 %}
+        Spinning
+      {% elif power > 90 %}
+        Rinsing
+      {% elif power > 40 %}
+        Washing
+      {% elif power > 27 %}
+        Pause
+      {% elif power > 23 %}
+        Draining
+      {% elif power > 2 %}
+        Draining
+      {% elif power <= 4 and current_state in ['Washing', 'Rinsing', 'Spinning'] %}
+        Complete
+      {% else %}
+        Idle
+      {% endif %}
+    attributes:
+      cycle: >
+        {% set power = states('sensor.washing_machine_12_1min') | float(0) %}
+        {% if power > 250 %}
+          High-Speed Drain & Spin
+        {% elif power > 40 %}
+          Agitation & Wash Cycle
+        {% elif power > 4 %}
+          Rinse & Drain
+        {% else %}
+          Standby / Complete
+        {% endif %}
+      location: "Laundry Room"

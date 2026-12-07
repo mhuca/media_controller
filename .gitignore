@@ -16,15 +16,27 @@ secrets.yaml
 # Add-ons and HACS (Optional, but keeps things clean)
 custom_components/
 
-# Certivicates
+# Certificates
 *.crt
 *.key
 *.pem
 
-# STuff I don't want to track
+# Stuff I don't want to track
+tts/
 .tts/
+.cache/
 
 # Editor temporaries
 *.swp
 .DS_Store
 .vscode/
+
+# OpenCode & HA-MCP stuff
+.opencode/
+opencode/
+.opencode-safe-write-backups/
+.opencode_agents_md.sha256
+.ha_mcp/
+.ha_run.lock
+opencode.json
+opencode.jsonc

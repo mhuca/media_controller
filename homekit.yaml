@@ -3,26 +3,20 @@
   mode: bridge
   filter:
     include_entities:
-      - binary_sensor.doorbell_person
-      - binary_sensor.doorbell_vehicle
-      - light.front_porch_front_porch
-      - camera.front_porch_fluent
-      - camera.doorbell_fluent
-      - lock.front_porch_door_lock
-      - binary_sensor.front_porch_door
+      - camera.front_porch_clear
+      - camera.doorbell_clear
+      - binary_sensor.front_yard_door_contact
   entity_config:
-    camera.doorbell_fluent:
+    camera.doorbell_clear:
       name: Doorbell
       linked_doorbell_sensor: binary_sensor.doorbell_visitor
       support_audio: true
-    camera.front_porch_fluent:
+    camera.front_porch_clear:
       name: Front Porch
       support_audio: true
-    lock.front_porch_door_lock:
-      name: Front Porch Door Lock
-    binary_sensor.front_porch_door:
+    binary_sensor.front_yard_door_contact:
       name: Front Door
-      linked_battery_sensor: sensor.front_porch_battery
+      linked_battery_sensor: sensor.front_yard_door_battery
       low_battery_threshold: 25
 
 - name: "Music Assistant Bridge"
@@ -30,11 +24,22 @@
   mode: accessory
   filter:
     include_entities:
-      - media_player.smsl_ps100_analog_stereo
+      - media_player.audio_rack
   entity_config:
-    media_player.smsl_ps100_analog_stereo:
+    media_player.audio_rack:
       feature_list:
         - feature: on_off
         - feature: play_pause
         - feature: play_stop
         - feature: toggle_mute
+
+- name: "Now Playing"
+  mode: accessory
+  filter:
+    include_entities:
+      - camera.audio_rack_now_playing
+  entity_config:
+    camera.audio_rack_now_playing:
+      name: Signage
+      support_audio: false
+      linked_motion_sensor: binary_sensor.living_canvas_motion_trigger

@@ -4,9 +4,10 @@ default_config:
 # Text to speech
 tts:
   - platform: google_translate
-
+      
 automation: !include automations.yaml
 binary_sensor: !include binary_sensor.yaml
+camera: !include camera.yaml
 homekit: !include homekit.yaml
 light: !include light.yaml
 mqtt: !include mqtt.yaml
@@ -21,6 +22,8 @@ switch: !include switch.yaml
 media_player: !include media_player.yaml
 zha: !include zha.yaml
 # Enable Home Assistant API
+python_script: !include_dir_list python_scripts/
+
 api:
 logger:
   default: info

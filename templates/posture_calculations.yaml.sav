@@ -1,0 +1,40 @@
+sensor:
+    - name: "Schedule Posture"
+      unique_id: schedule_posture
+      state: |-
+        {% set registry = state_attr('sensor.global_variable_registry', 'vars') | default({}, true) %}
+        {% set g_env = registry.get('globals', {}).get('environmental', {}) %}
+
+        {# 1. Inputs - Resolving from Registry #}
+        {% set now_h = now().hour + (now().minute / 60) %}
+        {% set is_party = is_state(g_env.get('party_mode_sensor', 'binary_sensor.party_mode_active'), 'on') %}
+        {% set is_guest = is_state(g_env.get('guest_mode_sensor', 'binary_sensor.guest_mode_active'), 'on') %}
+        {% set sun_below = is_state("sun.sun", "below_horizon") %}
+
+        {# 2. Define Dynamic Night Start (24h format for easier math) #}
+        {% if is_party %}
+          {% set night_start = 25.0 %} {# 1:00 AM #}
+        {% elif is_guest %}
+          {% set night_start = 24.0 %} {# 12:00 AM #}
+        {% else %}
+          {% set night_start = 23.0 %} {# 11:00 PM #}
+        {% endif %}
+
+        {# 3. Categorize the Posture #}
+        {% if now_h >= 7 and now_h < 9 %}
+          {% set current_posture = 'morning' %}
+        {% elif now_h >= 16 and now_h < night_start %}
+          {# Logic handles the wrap-around for Party Mode (up to 25.0) #}
+          {% set current_posture = 'evening' %}
+        {% elif (now_h >= night_start and now_h < 24) or (now_h < 7) or (is_party and now_h < 1) %}
+          {% set current_posture = 'night' %}
+        {% else %}
+          {% set current_posture = 'idle' %}
+        {% endif %}
+
+        {# 4. Final Output with Sun Constraint #}
+        {% if sun_below %}
+          {{ current_posture }}
+        {% else %}
+          daylight
+        {% endif %}

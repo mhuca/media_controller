@@ -34,19 +34,21 @@ output:
 light:
   - id: board_indicator_led
     platform: binary
+    name: Status
     output: indicator_led_pin
     internal: false
 
   # Physical Relay Entity (Internal: prevents duplicate control in Home Assistant)
   - id: light_1
     platform: binary
+    name: Light
     output: relay_output
     restore_mode: ALWAYS_ON  # <--- Ensures mains power passes to bulbs immediately on boot
     internal: true
     
     on_turn_on:
       then:
-        - script.execute: evaluate_indicator_state
+        # - script.execute: evaluate_indicator_state
         - if:
             condition:
               and:
@@ -59,5 +61,5 @@ light:
 
     on_turn_off:
       then:
-        - script.execute: evaluate_indicator_state
+        # - script.execute: evaluate_indicator_state
         - script.execute: stop_hardware_timer

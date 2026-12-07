@@ -67,16 +67,16 @@ time:
     timezone: EST5EDT,M3.2.0,M11.1.0 ### "America/Toronto" # Your preferred timezone
     servers:
       - 10.0.168.24
-    on_time_sync:
-      then:
-        - text_sensor.template.publish:
-            id: last_boot_time  # Updated to match your existing sensor ID
-            state: !lambda |-
-              char buf[32];
-              time_t boot_time = ::time(nullptr) - (millis() / 1000);
-              struct tm *time_info = localtime(&boot_time);
-              strftime(buf, sizeof(buf), "%Y-%m-%d %H:%M:%S", time_info);
-              return std::string(buf);
+    # on_time_sync:
+    #   then:
+    #     - text.template.publish:
+    #         id: last_boot_time  # Updated to match your existing sensor ID
+    #         state: !lambda |-
+    #           char buf[32];
+    #           time_t boot_time = ::time(nullptr) - (millis() / 1000);
+    #           struct tm *time_info = localtime(&boot_time);
+    #           strftime(buf, sizeof(buf), "%Y-%m-%d %H:%M:%S", time_info);
+    #           return std::string(buf);
     
 # Enable web server for easy configuration access over the network
 web_server:
@@ -146,16 +146,16 @@ switch:
     # This ensures the physical relay follows the logic state
     on_turn_on:
       - switch.turn_on: physical_relay
-      - homeassistant.service:
-          service: logbook.log
+      - homeassistant.action:
+          action: logbook.log
           data:
             name: "Center Channel Amp"
             message: "eISCP Link: 12V Trigger A HIGH - Powering ON"
             entity_id: "switch.center_channel_amp_relay"
     on_turn_off:
       - switch.turn_off: physical_relay
-      - homeassistant.service:
-          service: logbook.log
+      - homeassistant.action:
+          action: logbook.log
           data:
             name: "Center Channel Amp"
             message: "eISCP Link: 12V Trigger A LOW - Powering OFF"
@@ -195,7 +195,22 @@ text:
     set_action:
       then:
         - lambda: 'id(integra_ip_addr).publish_state(x);'
+          
+  # # 3. Last Boot Time (The stable value you wanted)
+  # - platform: template
+  #   name: Last Boot Time
+  #   id: last_boot_time
+  #   update_interval: never
+  #   icon: "mdi:calendar-clock"
+  #   entity_category: "diagnostic"
+  #   # This value is only updated on boot via the global variable.
+  #   lambda: |- #'return id(glbl_boot_time);'
+  #     if (id(glbl_boot_time).empty()) {
+  #       return {"Waiting for NTP sync..."};
+  #     }
+  #     return id(glbl_boot_time);
 
+      
 # Number works as previously discussed
 number:
   - platform: template

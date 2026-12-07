@@ -84,8 +84,8 @@ binary_sensor:
         #     auto res = id(http_request_id).get("http://soundtown-amp.local/switch/Relay/turn_on");
         - http_request.post: "http://soundtown-amp.local/switch/Relay/turn_on"
         - logger.log: "UCC BRIDGE: Power Bar ACTIVE. Signaling Amp ON."
-        - homeassistant.service:
-            service: logbook.log
+        - homeassistant.action:
+            action: logbook.log
             data:
               name: "Soundtown Amp"
               message: "HTTP Link: Trigger Sent - Powering ON"
@@ -96,8 +96,8 @@ binary_sensor:
         #     auto res = id(http_request_id).get("http://soundtown-amp.local/switch/Relay/turn_off");
         - http_request.post: "http://soundtown-amp.local/switch/Relay/turn_off"
         - logger.log: "UCC BRIDGE: Power Bar ACTIVE. Signaling Amp OFF."
-        - homeassistant.service:
-            service: logbook.log
+        - homeassistant.action:
+            action: logbook.log
             data:
               name: "Soundtown Amp"
               message: "HTTP Link: Trigger Sent - Powering OFF"

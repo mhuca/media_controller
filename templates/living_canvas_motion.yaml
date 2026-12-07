@@ -1,0 +1,6 @@
+binary_sensor:
+  - name: "Living Canvas Motion Trigger"
+    unique_id: living_canvas_motion_trigger
+    device_class: motion
+    state: >
+      {{ states['input_boolean.dummy_toggle'].state }}

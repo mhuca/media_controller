@@ -46,9 +46,9 @@ web_server:
 ota:
   - platform: esphome
   
-text_sensor:
-  - platform: wifi_info
-    ip_address:
-      name: "ESP IP Address"
-      entity_category: "diagnostic"
-      disabled_by_default: true
+# text_sensor:
+#   - platform: wifi_info
+#     ip_address:
+#       name: "ESP IP Address"
+#       entity_category: "diagnostic"
+#       disabled_by_default: true

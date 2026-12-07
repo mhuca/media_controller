@@ -4,7 +4,7 @@
 # =============================================================================
 
 substitutions:
-  event: switch_event
+  event: esphome.switch_event
   button: button
 
 ota:
@@ -30,6 +30,9 @@ binary_sensor:
     pin:
       number: ${button_pin}
       inverted: true
+      mode:
+        input: true
+        pullup: true  # <--- Ensure internal pullup is enabled
     on_multi_click:
       - timing:
           - ON for at most 0.4s
@@ -43,10 +46,8 @@ binary_sensor:
                 api.connected:
               then:
                 - homeassistant.event:
-                    event: esphome.${event}
+                    event: "${event}"
                     data:
-                      entity_id: esphome.${name}
-                      area_id: "${area_id}"
                       event_type: ${button}
                       event_value: "double"
               else:
@@ -63,10 +64,8 @@ binary_sensor:
                   - api.connected:
               then:
                 - homeassistant.event:
-                    event: esphome.${event}
+                    event: "${event}"
                     data:
-                      entity_id: esphome.${name}
-                      area_id: "${area_id}"
                       event_type: ${button}
                       event_value: "release"
                 - script.stop: _hold_tick
@@ -93,10 +92,8 @@ binary_sensor:
                     api.connected:
                   then:
                     - homeassistant.event:
-                        event: esphome.${event}
+                        event: "${event}"
                         data:
-                          entity_id: esphome.${name}
-                          area_id: "${area_id}"
                           event_type: ${button}
                           event_value: "press"
                   else:
@@ -141,7 +138,7 @@ globals:
   - id: glbl_timeout_enabled
     type: bool
     restore_value: true
-    initial_value: "true"
+    initial_value: "false"
   - id: glbl_timeout_length_ticks
     type: int
     restore_value: true
@@ -179,30 +176,29 @@ script:
     mode: queued
     then:
       - homeassistant.event:
-          event: esphome.${event}
-          data:
-            entity_id: esphome.${name}
+          event: "${event}"
+          data: 
             event_type: ${button}
             event_value: "hold"
-      - delay: 0.85s
+      - delay: 0.25s
       - script.execute: _hold_tick
 
-  - id: evaluate_indicator_state
-    mode: restart
-    then:
-      - lambda: |-
-          std::string mode = id(indicator_led_mode).current_option();
-          bool light_is_on = id(light_1).remote_values.is_on();
+  # - id: evaluate_indicator_state
+  #   mode: restart
+  #   then:
+  #     - lambda: |-
+  #         std::string mode = id(indicator_led_mode).current_option();
+  #         bool light_is_on = id(light_1).remote_values.is_on();
           
-          if (mode == "Status Viewport") {
-            light_is_on ? id(board_indicator_led).turn_on().perform() : id(board_indicator_led).turn_off().perform();
-          } 
-          else if (mode == "Locator Beacon") {
-            !light_is_on ? id(board_indicator_led).turn_on().perform() : id(board_indicator_led).turn_off().perform();
-          } 
-          else if (mode == "Always Off") {
-            id(board_indicator_led).turn_off().perform();
-          }
+  #         if (mode == "Status Viewport") {
+  #           light_is_on ? id(board_indicator_led).turn_on().perform() : id(board_indicator_led).turn_off().perform();
+  #         } 
+  #         else if (mode == "Locator Beacon") {
+  #           !light_is_on ? id(board_indicator_led).turn_on().perform() : id(board_indicator_led).turn_off().perform();
+  #         } 
+  #         else if (mode == "Always Off") {
+  #           id(board_indicator_led).turn_off().perform();
+  #         }
 
   # Base stub for Tier 2 Double Click (Can be overridden by area implementations)
   - id: execute_tier2_double
@@ -262,19 +258,19 @@ switch:
 #             id: glbl_timeout_length_ticks
 #             value: !lambda 'return (int) x;'
 
-select:
-  - platform: template
-    name: "Indicator LED Mode"
-    id: indicator_led_mode
-    icon: "mdi:led-variant"
-    entity_category: "config"
-    optimistic: true
-    options:
-      - "Status Viewport"
-      - "Locator Beacon"
-      - "Always Off"
-    initial_option: "Status Viewport"
-    restore_value: true
-    on_value:
-      then:
-        - script.execute: evaluate_indicator_state
+# select:
+#   - platform: template
+#     name: "Indicator LED Mode"
+#     id: indicator_led_mode
+#     icon: "mdi:led-variant"
+#     entity_category: "config"
+#     optimistic: true
+#     options:
+#       - "Status Viewport"
+#       - "Locator Beacon"
+#       - "Always Off"
+#     initial_option: "Status Viewport"
+#     restore_value: true
+#     on_value:
+#       then:
+#         - script.execute: evaluate_indicator_state

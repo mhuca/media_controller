@@ -2829,7 +2829,7 @@ energy_publisher_definition_publish:
           payload: '{{ payload | tojson }}'
           retain: true
         enabled: true
-  alias: Energy Publisher Definition Publish
+  alias: Discovery - Energy Publisher Definition Publish
   description: ''
 duplicate_kitchen_person_for_hallway_discovery:
   sequence:
@@ -2853,19 +2853,47 @@ duplicate_kitchen_person_for_hallway_discovery:
       topic: '{{ topic }}'
       payload: '{{ payload | tojson }}'
       retain: true
-  alias: Duplicate Kitchen Person for Hallway Discovery
+    enabled: false
+  - variables:
+      appId: kitechen_person
+      topic: homeassistant/binary_sensor/kitchen/hallway_person/config
+      payload:
+        name: Hallway Person
+        unique_id: kitchen_hallway_person
+        default_entity_id: binary_sensor.kitchen_hallway_person
+        state_topic: home/hallway/hallway_person/state
+        device:
+          identifiers:
+          - kitchen_person_presence
+          name: Kitchen Person Presence
+          suggested_area: Kitchen
+        device_class: motion
+        icon: mdi:motion-sensor
+  - action: mqtt.publish
+    data:
+      topic: '{{ topic }}'
+      payload: '{{ payload | tojson }}'
+      retain: true
+    enabled: false
+  alias: Discovery - Duplicate Kitchen Person for Hallway Discovery
   description: ''
 discovery_generator_v1:
-  alias: Discovery Generator v1
+  alias: Discovery - Person Presence Generator v1
   description: ''
   sequence:
   - repeat:
-      for_each: '{{ label_entities(''person'') }}'
+      for_each: '{{ label_entities("person") + label_entities("occupancy") | unique
+        | list }}'
       sequence:
       - variables:
-          target_area: '{{ area_id(repeat.item) }}'
-          displayName: '{{ area_name(target_area) | default(target_area | replace(''_'',
-            '' '') | title) }}'
+          target_area: '{% set raw_area = area_id(repeat.item) %}
+
+
+            {{ raw_area if raw_area not in [none, ''none'', ''''] else ''unassigned''
+            }}
+
+            '
+          displayName: '{{ area_name(target_area) }}'
           discoveryPrefix: homeassistant
           deviceObj:
             identifiers:
@@ -2882,7 +2910,7 @@ discovery_generator_v1:
             state_topic: home/{{ target_area }}/{{ appId }}/state
             value_template: '{% raw %}{{ value }}{% endraw %}'
             device: '{{ deviceObj }}'
-            device_class: motion
+            device_class: occupancy
             icon: mdi:motion-sensor
         alias: Config Definition
       - action: mqtt.publish
@@ -2890,3 +2918,795 @@ discovery_generator_v1:
           topic: '{{ topic }}'
           payload: '{{ payload | tojson }}'
           retain: true
+send_remote_cmd:
+  alias: Send Remote CMD
+  description: Transmits IR/RF/IP commands with rate-limited keep-alive token emission.
+  mode: parallel
+  max: 50
+  sequence:
+  - variables:
+      old_is_art: '{{ is_state(roles.get(''art_target'', ''none''), ''on'') | default(
+        false ) }}'
+      is_art: '{{ state_attr(roles.get("display_target"), "source") == "art_mode"
+        }}'
+      target_remote: '{{ roles.get(''remote_target'', ''remote.apple_tv_living_room'')
+        }}'
+      display_intent: '{{ cmd.get("display_intent", "always") }}'
+      is_volume_control: '{{ cmd.get("is_volume_control", false) }}'
+      domain: '{{ cmd.get(''domain'', ''none'') }}'
+      atv: '{{ roles.get(''media_target'', ''none'') }}'
+      avr: '{{ roles.get(''audio_target'', ''none'') }}'
+      music: '{{ roles.get(''music_target'',''none'') }}'
+      c_mask_raw: '{{ states("sensor." ~ target_area ~ "_media_context_mask") }}'
+      c_mask: '{{ c_mask_raw | int(0) }}'
+      is_tv_on: '{{ (c_mask | bitwise_and(2)) == 2 }}'
+      is_tv_off: '{{ not is_tv_on }}'
+      is_atv_on: '{{ (c_mask | bitwise_and(4)) == 4 }}'
+      requires_display: '{{ (display_intent == ''always'') or ( avr_source != ''CD''
+        if (display_intent == ''dynamic'') else false ) }}'
+      should_dismiss_art: '{{ (is_art or is_tv_off) and requires_display }}'
+      should_execute: '{% set wb = cmd.get("wake_behavior", "wake_execute") | string
+        | trim | lower | replace("-", "_") %} {{ (wb in ["execute", "wake_execute"])
+        if (is_art and is_atv_on) else true }}'
+      refreshes_token: '{{ cmd.get("refreshes_token", true) }}'
+      avr_source: '{{ state_attr(avr, ''source'') | default(''none'') | trim }}'
+      is_atv_playing: '{{ states(atv) == "playing" }}'
+      is_atv_music: '{{ state_attr(atv, "media_content_type") == "music" and is_atv_playing
+        }}'
+      is_avr_music: '{{ avr_source == "CD" and states(music) == "playing" }}'
+      is_music_active: '{{ states(music) == "playing" and is_atv_music }}'
+      target_area: '{{ area_id(target_remote) | default(''living_room'', true) }}'
+      last_emitted: '{{ as_timestamp(this.attributes.last_triggered) | default(0,
+        true) | int }}'
+      now_ts: '{{ now().timestamp() | int }}'
+      should_refresh_token: '{{ not is_atv_playing and ((now_ts - last_emitted) >
+        5 ) and refreshes_token }}'
+      command: '{{ cmd.data.command }}'
+      hold_secs: '{{ cmd.data.hold_secs | default(0) }}'
+  - parallel:
+    - if:
+      - condition: template
+        value_template: '{{ is_art and requires_display }}'
+      then:
+      - action: switch.turn_off
+        metadata: {}
+        target:
+          entity_id: '{{ roles.get(''art_target'') }}'
+        data: {}
+      alias: Dismiss Art Mode if Screen Display is Required
+    - if:
+      - condition: template
+        value_template: '{{ should_execute }}'
+      then:
+      - action: remote.send_command
+        target:
+          entity_id: '{{ target_remote }}'
+        data:
+          hold_secs: '{{ hold_secs | default(0) }}'
+          command: '{{ command }}'
+    - if:
+      - condition: template
+        value_template: '{{ should_refresh_token }}'
+      then:
+      - event: universal_controller_command
+        event_data:
+          action_type: area_registry_update
+          command_input: broadcast
+          target:
+            area_id: '{{ target_area }}'
+          action: add
+          action_value: screen_saver
+          claimant_id: '{{ roles.get("media_target", target_remote) }}'
+          seconds: 120
+          intent_type: active
+          originator_name: '{{ originator_name }}'
+          domain: sleep
+          source_device: '{{ target_remote }}'
+        enabled: false
+      - event: universal_controller_command
+        event_data:
+          action_type: area_registry_update
+          command_input: broadcast
+          target:
+            area_id: '{{ target_area }}'
+          action: add
+          action_value: tv_off
+          claimant_id: '{{ roles.get("media_target", target_remote) }}'
+          seconds: 180
+          intent_type: active
+          originator_name: '{{ originator_name }}'
+          domain: display
+          source_device: '{{ target_remote }}'
+        enabled: false
+      - alias: Setup Base MQTT Payload Variables
+        variables:
+          base_payload:
+            action_type: area_registry_update
+            command_input: broadcast
+            controller_id: media_controller
+            target:
+              area_id: '{{ target_area }}'
+            originator_name: '{{ originator_name }}'
+            claimant_id: '{{ roles.get("media_target", target_remote) }}'
+            source_device: '{{ target_remote }}'
+            intent_type: active
+            action: add
+          event_list: "{{ [\n   base_payload | combine({ \"domain\": \"sleep\", \"action_value\":
+            \"screen_saver\", \"seconds\": 120 }),\n   base_payload | combine({ \"domain\":
+            \"display\", \"action_value\": \"tv_off\", \"seconds\": 180 })\n   ] \n}}"
+      - alias: Publish Intent Loop
+        repeat:
+          for_each: '{{ event_list }}'
+          sequence:
+          - action: mqtt.publish
+            data:
+              topic: home/ucc/registry
+              payload: '{{ repeat.item | to_json }}'
+      alias: Update Sleep Timer
+media_execute_media_player:
+  variables:
+    is_volume_control: '{{ cmd.get("is_volume_control", false) }}'
+    domain: '{{ cmd.get("domain", "none") }}'
+    tv: '{{ roles.get("display_target", "none") }}'
+    atv: '{{ roles.get("media_target", "none") }}'
+    avr: '{{ roles.get("audio_target", "none") }}'
+    music: '{{ roles.get("music_target", "none") }}'
+    refreshes_token: '{{ cmd.get("refreshes_token", true) }}'
+    wake_behavior: '{{ cmd.get("wake_behavior", "wake_execute") | trim }}'
+  sequence:
+  - variables:
+      context_sensor: '{{ "sensor." ~ target_area ~ "_media_context_mask" }}'
+      c_mask: '{{ states(context_sensor) | int(0) }}'
+      select_entity: '{{ "select." ~ target_area ~ "_media_scene" }}'
+      calling_entity: "{% if (select_entity is defined and select_entity) %}\n  {%
+        set scene_key = states(select_entity) | default(\"none\", true) | lower |
+        slugify %}\n  {% set scenes_map = state_attr(select_entity, \"scenes\") %}\n
+        \ \n  {{ (scenes_map.get(scene_key, \"none\") if scenes_map is mapping else
+        \"none\") }}\n\n{% endif %}"
+      target_config: '{{ state_attr(calling_entity, ''scene_map'') | default({}) }}'
+      roles: '{{ state_attr(select_entity, "roles") | default({}, true) }}'
+      t_mask: '{{ target_config.bits | default(c_mask) }}'
+      diff_mask: '{{ (c_mask | int(0)) | bitwise_xor(t_mask | int(0)) }}'
+      is_dirty: '{{ (c_mask == 0 or (diff_mask | bitwise_and(63)) > 0) }}'
+      target_tv_source: '{{ target_config.get("tv_source", "none") }}'
+      tv_source: '{{ state_attr(tv, "source") }}'
+      TV_ON: 2
+      TV_SOURCE_MATCH: 32
+      avr_source_target_map:
+        AppleTV: media_target
+        CD: music_target
+      is_tv_on: '{{ (c_mask | bitwise_and(TV_ON)) == TV_ON }}'
+      last_finished_ms: '{{ (as_timestamp(this.attributes.last_triggered | default(0))
+        * 1000) | int(0) }}'
+      now_ms: '{{ (as_timestamp(now()) * 1000) | int(0) }}'
+      delta_ms: '{{ (now_ms - last_finished_ms) if last_finished_ms > 0 else 0 }}'
+      is_double_tap: '{{ 220 <= delta_ms <= 450 }}'
+      is_audio_playing: '{{ is_state(music, "playing") }}'
+      is_atv_playing: '{{ states(atv) == "playing" }}'
+      atv_media_content_type: '{{ state_attr(atv, "media_content_type") | default("video",
+        true) }}'
+      is_atv_music: '{{ atv_media_content_type == "music" and is_atv_playing }}'
+      avr_source: '{{ state_attr(avr, "source") | default("none", true) | trim }}'
+      is_avr_music: '{{ avr_source == "CD" and is_audio_playing }}'
+      raw_target: '{{ cmd.get("target", "none") }}'
+      final_target: "{% if raw_target != 'none' %}\n  {{ raw_target }}\n{% elif is_volume_control
+        %}\n  {% if atv != 'none' and state_attr(atv, 'volume_level') is not none
+        %}\n     {{ \"media_target\" }}\n  {% else %}\n    {{ \"audio_target\" if
+        avr != \"none\" else \"media_target\" }}\n  {% endif %}\n{% elif avr_source
+        == \"CD\" %}\n  {{ \"music_target\" }}\n{% else %}\n  {{ \"media_target\"
+        if atv != \"none\" else \"audio_target\" }}\n{% endif %}"
+      target_entity: '{{ roles.get(final_target) }}'
+      curr: '{{ state_attr(target_entity, "volume_level") | default(0, true) | float
+        }}'
+      step: '{{ 0.20 if key == "volume_up" else -0.20 }}'
+      render: "{% if is_double_tap and key in ['volume_up', 'volume_down'] %}\n  {{
+        {\"volume_level\": min(1.0, max(0.0, (curr + step) | round(2))) } }}\n{% elif
+        cmd.get('is_dynamic', false) and key == 'mute' %}\n  {{ {\"is_volume_muted\":
+        not (state_attr(target_entity, 'is_volume_muted') | default(false, true))}
+        }}\n{% else %}\n  {{ cmd.get('data', {}) }}\n{% endif %}"
+      final_service: "{% if is_double_tap and key in ['volume_up', 'volume_down']
+        %}\n  media_player.volume_set\n{% else %}\n  {{ cmd.domain }}.{{ cmd.service
+        }}\n{% endif %}"
+      requested_source: '{{ (render.get("source") if render is mapping else none)
+        }}'
+      current_source: '{{ state_attr(target_entity, "source") }}'
+      is_noop_source: "{% if requested_source is not none and current_source is not
+        none %}\n  {{ (requested_source | string | trim | lower) == (current_source
+        | string | trim | lower) }}\n{% else %}\n  false\n{% endif %}"
+      originator_name: '{{ state_attr(this.entity_id, "friendly_name") | default(this.entity_id,
+        true) }}'
+      tv_event_list: []
+      refresh_event_list: []
+      tv_specs: "{% set ns = namespace(out=[]) %}\n{% if target_tv_source is none
+        %}\n  {% set ns.out = ns.out + [[\"add\", \"display\", \"active\", 0, \"tv_off\"]]
+        %}\n{% elif tv_source != target_tv_source %}\n  {% set ns.out = ns.out + [[\"add\",
+        \"media\", \"active\", 0, target_tv_source ]] %}\n{% endif %}\n{{ ns.out }}"
+      refresh_specs: "{{ [[\"add\", \"sleep\", \"active\", 120, \"screen_saver\"],\n
+        \   [\"add\", \"display\", \"active\", 180, \"tv_off\"]]\n   if (refreshes_token
+        and not is_atv_playing)\n   else [] }}"
+  - parallel:
+    - if:
+      - condition: template
+        value_template: '{{ not is_noop_source }}'
+      then:
+      - action: '{{ final_service }}'
+        target:
+          entity_id: '{{ target_entity }}'
+        data: '{{ render }}'
+      alias: Dismiss Art Mode if Screen Display is Required
+      enabled: true
+    - if:
+      - condition: template
+        value_template: ' {{ (tv_specs | length > 0 ) }}'
+      then:
+      - action: switch.turn_off
+        metadata: {}
+        target:
+          entity_id: '{{ roles.get("art_target") }}'
+        data: {}
+        enabled: false
+      - variables:
+          tv_source_payload:
+            action_type: area_registry_update
+            broadcast: true
+            controller_id: media_primary
+            target:
+              area_id: '{{ target_area }}'
+            originator_name: '{{ originator_name }}'
+            claimant_id: '{{ atv }}'
+            source_device: '{{ atv }}'
+          tv_event_list: "{% set ns = namespace(out=[]) %}\n{% for item in tv_specs
+            %}\n  {% set act, dom, intent, sec, val = item[0], item[1], item[2], item[3],
+            item[4] %}\n  {% set ev = tv_source_payload | combine({\"action\": act,
+            \"domain\": dom}) %}\n  {% if not intent in [none, \"\", \"none\"] %}\n
+            \   {% set ev = ev | combine({\"intent_type\": intent}) %}\n  {% endif
+            %}\n  {% if not sec in [none, \"\", \"none\"] %}\n    {% set ev = ev |
+            combine({\"seconds\": sec | int}) %}\n  {% endif %}\n  {% if not val in
+            [none, \"\", \"none\"] %}\n    {% set ev = ev | combine({\"action_value\":
+            val}) %}\n  {% endif %}\n  {% set ns.out = ns.out + [ev] %}\n{% endfor
+            %}\n{{ ns.out }}"
+      alias: Dismiss Art Mode if Screen Display is Required
+    - if:
+      - condition: template
+        value_template: '{{ refresh_specs | length > 0 }}'
+      then:
+      - alias: Central Token Refresh (Extends Activity Claims)
+        sequence:
+        - variables:
+            refresh_payload:
+              action_type: area_registry_update
+              broadcast: true
+              controller_id: media_primary
+              target:
+                area_id: '{{ target_area }}'
+              originator_name: '{{ originator_name }}'
+              claimant_id: '{{ atv }}'
+              source_device: '{{ atv }}'
+            refresh_event_list: "{% set ns = namespace(out=[]) %}\n{% for item in
+              refresh_specs %}\n  {% set act, dom, intent, sec, val = item[0], item[1],
+              item[2], item[3], item[4] %}\n  {% set ev = refresh_payload | combine({\"action\":
+              act, \"domain\": dom}) %}\n  {% if not intent in [none, \"\", \"none\"]
+              %}\n    {% set ev = ev | combine({\"intent_type\": intent}) %}\n  {%
+              endif %}\n  {% if not sec in [none, \"\", \"none\"] %}\n    {% set ev
+              = ev | combine({\"seconds\": sec | int}) %}\n  {% endif %}\n  {% if
+              not val in [none, \"\", \"none\"] %}\n    {% set ev = ev | combine({\"action_value\":
+              val}) %}\n  {% endif %}\n  {% set ns.out = ns.out + [ev] %}\n{% endfor
+              %}\n{{ ns.out }}"
+      alias: Central Token Refresh (Extends 120s Activity Claim)
+  - repeat:
+      for_each: '{{ refresh_event_list +  tv_event_list }}'
+      sequence:
+      - action: mqtt.publish
+        data:
+          topic: home/ucc/registry
+          payload: '{{ repeat.item | to_json }}'
+  alias: Media - Send Media Player CMD
+  description: ''
+  mode: parallel
+  max: 10
+  trace:
+    stored_traces: 50
+media_scene_profile_creation:
+  sequence:
+  - variables:
+      target_area: living_room
+      displayName: '{{ area_name(target_area) | default(target_area | replace(''_'',
+        '' '') | title) }}'
+      discoveryPrefix: homeassistant
+      deviceObj:
+        identifiers: '[{{ target_area }}_media_engine]'
+        name: Living Room Media Engine
+        model: Domain Bitmask Sync Engine V6.5
+        manufacturer: Custom Architecture
+        suggested_area: '{{ displayName }}'
+  - variables:
+      appId: media_scene
+      options: "{% set ns = namespace(found=[]) %}\n{%- set prefix = 'scene.' ~ target_area
+        ~ '_media_' %}\n\n{%- for s in states.scene \n   | selectattr('entity_id',
+        'search', '^' ~ prefix ) -%}\n  \n  {%- set suffix = s.entity_id | replace(prefix,
+        '', 1) -%}\n  {%- set ns.found = ns.found + [ suffix | title ] -%}\n{%- endfor
+        -%}\n{{ ns.found | unique | sort }}"
+      topic: '{{ discoveryPrefix }}/select/{{ target_area }}/{{ appId }}/config'
+      payload:
+        name: Media Scenes
+        unique_id: select_{{ target_area }}_{{ appId }}
+        default_entity_id: select.{{ target_area }}_{{ appId }}
+        optimistic: true
+        state_topic: '{{ discoveryPrefix }}/select/{{ target_area }}/{{ appId }}/state'
+        value_template: "{% raw %}\n  {{ value | title }}\n{% endraw %}\n"
+        command_topic: home/{{ target_area }}/scene/set_scene
+        command_template: '{% raw %}{{ value }}{% endraw %}
+
+          '
+        options: '{{ options }}'
+        device: '{{ deviceObj }}'
+        json_attributes_topic: '{{ discoveryPrefix }}/select/{{ target_area }}/{{
+          appId }}/attributes'
+        json_attributes_template: '{% raw %}{{ value_json | tojson }}{% endraw %}'
+        availability_topic: '{{ discoveryPrefix }}/select/{{ target_area }}/{{ appId
+          }}/status'
+        payload_available: online
+        payload_not_available: offline
+        availability_mode: all
+        icon: mdi:palette-swatch
+    alias: Select Media Scene Definition
+    enabled: true
+  - action: mqtt.publish
+    data:
+      topic: '{{ topic }}'
+      payload: '{{ payload | tojson }}'
+      retain: true
+    enabled: true
+  alias: Media Scene Profile Creation
+  description: ''
+system_recover_samsung_ex_link_proxy:
+  alias: System - Recover Samsung Ex-Link Proxy
+  description: Waits for KC868 proxy pings to stabilize before reloading the Samsung
+    TV Ex-Link integration.
+  sequence:
+  - action: logbook.log
+    data:
+      message: Serial Proxy recovery initiated. Waiting for proxy to respond to pings.
+      name: Serial Proxy Watchdog
+      entity_id: binary_sensor.living_room_kc868_a6_tv_proxy_art_mode
+  - if:
+    - condition: or
+      conditions:
+      - condition: state
+        entity_id: binary_sensor.living_room_kc868_a6_tv_proxy_kc868_a6_tv_proxy_status
+        state: 'on'
+      - condition: numeric_state
+        entity_id: sensor.living_room_kc868_a6_tv_proxy_failed_pings
+        below: 1
+    then:
+    - action: logbook.log
+      data:
+        message: Proxy already online. Proceeding to reload.
+        name: Serial Proxy Watchdog
+    else:
+    - wait_for_trigger:
+      - trigger: state
+        entity_id: binary_sensor.living_room_kc868_a6_tv_proxy_kc868_a6_tv_proxy_status
+        to: 'on'
+      - trigger: numeric_state
+        entity_id: sensor.living_room_kc868_a6_tv_proxy_failed_pings
+        below: 1
+      timeout:
+        seconds: 45
+      continue_on_timeout: true
+  - delay:
+      seconds: 2
+  - action: homeassistant.reload_config_entry
+    data:
+      entry_id: 01M23MRC1505R7MVK0MZ9JWKX2
+  - action: logbook.log
+    data:
+      message: Samsung Frame Ex-Link integration reloaded successfully.
+      name: Serial Proxy Watchdog
+      entity_id: media_player.samsung_frame_2022
+  mode: single
+scene_commands:
+  alias: Send Scene CMD
+  description: ''
+  sequence:
+  - variables:
+      payload:
+        scene_map: '{{ cmd.get("attributes", {}) }}'
+      is_new_attributes: '{{ true if payload.scene_map.scene is defined else false
+        }}'
+      refreshes_token: '{{ cmd.get("refreshes_token", true) }}'
+      last_emitted: '{{ as_timestamp(this.attributes.last_triggered) | default(0,
+        true) | int }}'
+      now_ts: '{{ now().timestamp() | int }}'
+      atv: '{{ roles.get(''media_target'', ''none'') }}'
+      is_atv_playing: '{{ states(atv) == "playing" }}'
+      should_refresh_token: '{{ not is_atv_playing and ((now_ts - last_emitted) >
+        5 ) and refreshes_token }}'
+      scene_entity: '{{ scenes.get(cmd.get("attributes", {}).get("scene", key)) }}'
+      curr_attr: '{{ states[scene_entity].attributes if (scene_entity != "" and states[scene_entity]
+        is defined and states[scene_entity].attributes is mapping) else {} }}'
+      new_attr: '{{ curr_attr | combine(payload, recursive=true) }}'
+      scene_name: '{{ new_attr.get("scene_map",{}).get("scene","none") }}'
+  - parallel:
+    - sequence:
+      - if:
+        - condition: template
+          value_template: '{{ is_new_attributes and scene_name is not none }}'
+        then:
+        - action: mqtt.publish
+          metadata: {}
+          data:
+            evaluate_payload: false
+            qos: '0'
+            topic: homeassistant/scene/living_room/media_scene_{{ scene_name }}/attributes
+            payload: '{{ new_attr | tojson }}'
+            retain: true
+        - delay:
+            hours: 0
+            minutes: 0
+            seconds: 0
+            milliseconds: 500
+      - action: scene.turn_on
+        target:
+          entity_id: '{{ scene_entity }}'
+        data: {}
+      alias: Call Amended Scene
+    - if:
+      - condition: template
+        value_template: '{{ should_refresh_token }}'
+      then:
+      - event: universal_controller_command
+        event_data:
+          action_type: area_registry_update
+          command_input: broadcast
+          target:
+            area_id: '{{ target_area }}'
+          action: add
+          action_value: screen_saver
+          claimant_id: '{{ roles.get("media_target", target_remote) }}'
+          seconds: 120
+          intent_type: active
+          originator_name: '{{ originator_name }}'
+          domain: sleep
+          source_device: '{{ target_remote }}'
+        enabled: false
+      - alias: Setup Base MQTT Payload Variables
+        variables:
+          base_payload:
+            action_type: area_registry_update
+            command_input: broadcast
+            target:
+              area_id: '{{ target_area }}'
+            action: add
+            action_value: screen_saver
+            claimant_id: '{{ atv }}'
+            seconds: 120
+            intent_type: active
+            originator_name: '{{ originator_name }}'
+            domain: sleep
+            source_device: '{{ roles.get("remote_target", atv) }}'
+          event_list: '{{ [base_payload] }}'
+      - action: mqtt.publish
+        data:
+          topic: home/ucc/registry
+          payload: '{{ base_payload | to_json }}'
+      alias: Update Sleep Timer
+  trace:
+    stored_traces: 50
+  mode: queued
+  max: 10
+send_music_assistant_cmd:
+  alias: Send Music Assistant CMD
+  description: Send request to Music Assistant to play playlist
+  sequence:
+  - variables:
+      target_player: '{{ roles.get(cmd.get("target","none"), roles.get("music_target","none"))
+        }}'
+      is_playing: '{{ is_state(target_player, "playing") }}'
+  - action: music_assistant.get_queue
+    target:
+      entity_id: '{{ target_player }}'
+    response_variable: queue_data
+    data: {}
+  - choose:
+    - conditions:
+      - condition: template
+        value_template: '{{ (queue_data.get(target_player, {}).get("items", 0) ==
+          0) }}'
+      sequence:
+      - action: music_assistant.{{ cmd.get("service", "play_media") }}
+        target:
+          entity_id: '{{ target_player }}'
+        data:
+          media_id: '{{ cmd.get("data", {}).get("media_id", "library://playlist/1")
+            }}'
+          media_type: '{{ cmd.get("data", {}).get("media_type", "playlist") }}'
+          enqueue: play
+          radio_mode: '{{ cmd.get("data", {}).get("radio_mode", false) }}'
+      alias: Playlist Fresh Start
+    - conditions:
+      - condition: template
+        value_template: '{{ (cmd.get("data", {}) | length == 0) and is_playing }}'
+      sequence:
+      - stop: Player already active; empty data payload ignored.
+      alias: Already Playing
+    - conditions:
+      - condition: template
+        value_template: '{{ not is_playing }}'
+      sequence:
+      - repeat:
+          until:
+          - condition: template
+            value_template: '{{ is_state(target_player, "playing") }}'
+          - condition: template
+            value_template: '{{ repeat.index >= 3 }}'
+          sequence:
+          - action: media_player.media_play
+            target:
+              entity_id: '{{ target_player }}'
+            data: {}
+          - delay: 00:00:02
+        alias: Start Speaker
+    default:
+    - action: music_assistant.{{ cmd.get("service", "play_media") }}
+      target:
+        entity_id: '{{ roles.get(cmd.get("target", "none"),"none") }}'
+      data:
+        media_id: '{{ cmd.get("data", {}).get("media_id") }}'
+        media_type: '{{ cmd.get("data", {}).get("media_type", "playlist") }}'
+        enqueue: '{{ cmd.get("data", {}).get("enqueue", "replace") }}'
+        radio_mode: '{{ cmd.get("data", {}).get("radio_mode", false) }}'
+  mode: queued
+  max: 10
+execute_music_assistant_queue_cmd:
+  variables:
+    target_player: '{{ roles.get(cmd.get(''target'',''none''), ''none'') }}'
+  sequence:
+  - action: media_player.clear_playlist
+    data: {}
+    target:
+      entity_id: '{{ [''media_player.mass_staging_queue''] + [target_player] }}
+
+        '
+  - action: music_assistant.play_media
+    target:
+      entity_id: '{{ target_player }}'
+    data: '{{ cmd.get(''data'',{}) }}'
+  - action: music_assistant.transfer_queue
+    data:
+      source_player: media_player.mass_staging_queue
+      auto_play: false
+    target:
+      entity_id: '{{ target_player }}'
+    enabled: false
+  alias: Execute Music Assistant Queue CMD
+  description: ''
+send_remote_cmd_vx:
+  alias: Send Remote CMD (VX)
+  description: Fast-path remote command transmitter with lazy mask/drift evaluation,
+    resume_context recovery via UCC baseline event, and rate-limited sleep token updates.
+  mode: parallel
+  sequence:
+  - variables:
+      select_entity: '{{ "select." ~ target_area ~ "_media_scene" }}'
+      refreshes_token: '{{ cmd.get("refreshes_token", true) | bool }}'
+      resolved_claimant_id: '{{ claimant_id | default(roles.get("media_target", target_remote),
+        true) }}'
+      target_scene: '{{ cmd.get("attributes",{}).get("scene", states(select_entity)
+        | default("none", true) | lower | slugify ) }}'
+      target_remote: '{{ roles.get("remote_target", "remote.apple_tv_living_room")
+        }}'
+      target_area: "{{ target_area if (target_area is defined and target_area)\n   else
+        (area_id(target_remote) | default(\"living_room\", true)) }}"
+      c_mask: '{{ states("sensor." ~ target_area ~ "_media_context_mask") | int(0)
+        }}'
+      t_mask: "{% if (target_scene is defined and target_scene) %}\n  {% set scene_key
+        = target_scene %}\n  {% set scenes_map = state_attr(select_entity, \"scenes\")
+        %}\n  {% set scene_entity = (scenes_map.get(scene_key, \"none\") if scenes_map
+        is mapping else \"none\") %}\n  {% set smap = state_attr(scene_entity, \"scene_map\")
+        if scene_entity != \"none\" else {} %}\n  {{ smap.get(\"bits\", 0) | int(0)
+        if smap is mapping else 0 }}\n{% else %}\n  {{ c_mask }}\n{% endif %}"
+      diff_mask: '{{ (c_mask | int(0)) | bitwise_xor(t_mask | int(0)) }}'
+      is_dirty: '{{ (c_mask == 0 or (diff_mask | bitwise_and(63)) > 0) }}'
+  - choose:
+    - alias: Context Recovery via UCC Baseline Event
+      conditions:
+      - condition: template
+        value_template: '{{ is_dirty }}'
+      sequence:
+      - variables:
+          recovery_tv_source: '{{ cmd.get("attributes", {}).get("tv_source", "hdmi3")
+            }}'
+          resolved_originator_id: '{{ originator_id | default("send_remote_cmd", true)
+            }}'
+          resolved_originator_name: '{{ originator_name | default("Send Remote CMD",
+            true) }}'
+          recovery_metadata: "{{ cmd.get(\"attributes\", {}) | combine( { \n    \"app\":
+            \"none\",\n    \"app_id\":\"none\",\n    \"remote_cmd\": key \n                                        })
+            \n}}"
+      - event: universal_controller_command
+        event_data:
+          domain: media
+          action_type: media_player
+          claimant_id: '{{ resolved_claimant_id }}'
+          broadcast: false
+          payload:
+            target:
+              area_id: '{{ target_area }}'
+            action_value: baseline
+          telemetry:
+            controller_id: media_controller
+            claimant_id: '{{ resolved_claimant_id }}'
+            originator_id: '{{ resolved_originator_id }}'
+            originator_name: '{{ resolved_originator_name }}'
+          metadata: '{{ recovery_metadata }}'
+        enabled: true
+    default:
+    - variables:
+        atv: '{{ roles.get("media_target", "none") }}'
+        is_atv_playing: '{{ states(atv) == "playing" }}'
+        last_emitted: '{{ as_timestamp(this.attributes.last_triggered) | default(0,
+          true) | int }}'
+        now_ts: '{{ now().timestamp() | int }}'
+        music: '{{ roles.get("music_target", "none") }}'
+        data: '{{ {''delay_secs'': 0} | combine(cmd.data if cmd.data is mapping else
+          {}) }}'
+        should_refresh_token: '{{ refreshes_token and (not is_atv_playing) and ((now_ts
+          - last_emitted) > 5) }}'
+    - parallel:
+      - alias: Send Remote Command
+        sequence:
+        - action: remote.send_command
+          target:
+            entity_id: '{{ target_remote }}'
+          data: '{{ data }}'
+      - alias: Update Sleep Timer
+        if:
+        - condition: template
+          value_template: '{{ should_refresh_token }}'
+        then:
+        - variables:
+            base_payload:
+              action_type: area_registry_update
+              command_input: broadcast
+              controller_id: media_controller
+              target:
+                area_id: '{{ target_area }}'
+              originator_name: '{{ originator_name }}'
+              claimant_id: '{{ claimant_id }}'
+              source_device: '{{ target_remote }}'
+              intent_type: active
+              action: add
+            event_list: "{{ [\n  base_payload | combine({ \"domain\": \"sleep\", \"action_value\":
+              \"screen_saver\", \"seconds\": 120 }),\n  base_payload | combine({ \"domain\":
+              \"display\", \"action_value\": \"tv_off\", \"seconds\": 180 })\n] }}"
+        - repeat:
+            for_each: '{{ event_list }}'
+            sequence:
+            - action: mqtt.publish
+              data:
+                topic: home/ucc/registry
+                payload: '{{ repeat.item | to_json }}'
+    enabled: true
+  max: 10
+  trace:
+    stored_traces: 50
+media_send_media_player_cmd_vx:
+  alias: Media - Send Media Player CMD (VX)
+  description: Fast-path media_player command executor with double-tap volume scaling,
+    no-op source filtering, and non-blocking registry token/display updates.
+  mode: parallel
+  max: 50
+  trace:
+    stored_traces: 50
+  variables:
+    domain: '{{ cmd.get("domain", "media_player") }}'
+    is_volume_control: '{{ cmd.get("is_volume_control", false) | bool }}'
+    refreshes_token: '{{ cmd.get("refreshes_token", false) | bool }}'
+    tv: '{{ roles.get("display_target", "none") }}'
+    atv: '{{ roles.get("media_target", "none") }}'
+    avr: '{{ roles.get("audio_target", "none") }}'
+    music: '{{ roles.get("music_target", "none") }}'
+    select_entity: '{{ "select." ~ target_area ~ "_media_scene" }}'
+  sequence:
+  - variables:
+      calling_entity: '{% set scene_key = states(select_entity) | default("none",
+        true) | lower | slugify %} {% set scenes_map = state_attr(select_entity, "scenes")
+        %} {{ scenes_map.get(scene_key, "none") if scenes_map is mapping else "none"
+        }}'
+      target_config: '{{ state_attr(calling_entity, "scene_map") | default({}, true)
+        }}'
+      target_tv_source: '{{ target_config.get("tv_source", "none") }}'
+      tv_source: '{{ state_attr(tv, "source") }}'
+      avr_source: '{{ state_attr(avr, "source") | default("none", true) | trim }}'
+      raw_target: '{{ cmd.get("target", "none") }}'
+      final_target: "{% set scene_player = target_config.get(\"player\", \"none\")
+        %}\n{% if raw_target != \"none\" %}\n  {{ raw_target }}\n{% elif is_volume_control
+        %}\n  {% if atv != \"none\" and state_attr(atv, \"volume_level\") is not none
+        %}\n    media_target\n  {% else %}\n    {{ \"audio_target\" if avr != \"none\"
+        else \"media_target\" }}\n  {% endif %}\n{% elif scene_player not in [\"none\",
+        \"\", none] and roles.get(scene_player, \"none\") != \"none\" %}\n  {{ scene_player
+        }}\n{% elif avr_source == \"CD\" %}\n  music_target\n{% else %}\n  {{ \"media_target\"
+        if atv != \"none\" else \"audio_target\" }}\n{% endif %}"
+      target_entity: '{{ roles.get(final_target) }}'
+      last_triggered_ts: '{{ as_timestamp(this.attributes.last_triggered) | default(0,
+        true) }}'
+      now_ts: '{{ now().timestamp() }}'
+      delta_ms: '{{ ((now_ts - last_triggered_ts) * 1000) | int(0) if last_triggered_ts
+        > 0 else 0 }}'
+      is_double_tap: '{{ 220 <= delta_ms <= 450 }}'
+      curr: '{{ state_attr(target_entity, "volume_level") | default(0, true) | float
+        }}'
+      step: '{{ 0.20 if key == "volume_up" else -0.20 }}'
+      render: "{% if is_double_tap and key in [\"volume_up\", \"volume_down\"] %}\n
+        \ {{ {\"volume_level\": min(1.0, max(0.0, (curr + step) | round(2)))} }}\n{%
+        elif cmd.get(\"is_dynamic\", false) and key == \"mute\" %}\n  {{ {\"is_volume_muted\":
+        not (state_attr(target_entity, \"is_volume_muted\") | default(false, true))}
+        }}\n{% else %}\n  {{ cmd.get(\"data\", {}) }}\n{% endif %}"
+      final_service: "{% if is_double_tap and key in [\"volume_up\", \"volume_down\"]
+        %}\n  media_player.volume_set\n{% else %}\n  {{ domain }}.{{ cmd.service }}\n{%
+        endif %}"
+      requested_source: '{{ render.get("source") if render is mapping else none }}'
+      current_source: '{{ state_attr(target_entity, "source") }}'
+      is_noop_source: '{{ requested_source is not none and requested_source == current_source
+        }}'
+      old_is_noop_source: "{% if requested_source is not none %}\n  {{ (requested_source
+        == current_source ) or current_source is none }}\n{% else %}\n  {{ false }}\n{%
+        endif %}"
+      is_target_playing: '{{ states(target_entity) == "playing" }}'
+      resolved_originator: "{{ originator_name if (originator_name is defined and
+        originator_name)\n   else (state_attr(this.entity_id, \"friendly_name\") |
+        default(this.entity_id, true)) }}"
+      resolved_claimant: '{{ target_entity | default(atv, true) }}'
+  - parallel:
+    - alias: Execute Media Player Action
+      if:
+      - condition: template
+        value_template: '{{ not is_noop_source }}'
+      then:
+      - action: '{{ final_service }}'
+        target:
+          entity_id: '{{ target_entity }}'
+        data: '{{ render }}'
+    - alias: Publish Registry Updates
+      if:
+      - condition: template
+        value_template: '{{ refreshes_token }}'
+      then:
+      - variables:
+          base_registry_payload:
+            action_type: area_registry_update
+            broadcast: true
+            controller_id: media_primary
+            target:
+              area_id: '{{ target_area }}'
+            originator_name: '{{ resolved_originator }}'
+            claimant_id: '{{ resolved_claimant }}'
+            source_device: '{{ resolved_claimant }}'
+            intent_type: active
+            action: add
+          registry_events: "{% set ns = namespace(out=[]) %} \n\n{% if not is_target_playing
+            and ((now_ts | int - last_triggered_ts | int) > 5) %}\n  {% set ns.out
+            = ns.out + [\n    base_registry_payload | combine({\"domain\": \"sleep\",
+            \"seconds\": 120, \"action_value\": \"screen_saver\"}),\n    base_registry_payload
+            | combine({\"domain\": \"display\", \"seconds\": 180, \"action_value\":
+            \"tv_off\"})\n  ] %}\n{% endif %} {{ ns.out }}"
+      - repeat:
+          for_each: '{{ registry_events }}'
+          sequence:
+          - action: mqtt.publish
+            data:
+              topic: home/ucc/registry
+              payload: '{{ repeat.item | to_json }}'
+    - alias: Target TV Source request Off
+      if:
+      - condition: template
+        value_template: '{{ target_tv_source is none }}'
+      then: []
+      enabled: false
+    - alias: Target TV Source request Off
+      if:
+      - condition: template
+        value_template: '{{ tv_source != target_tv_source }}'
+      then: []
+      enabled: false

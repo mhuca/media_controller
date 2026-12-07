@@ -24,3 +24,8 @@ sensor:
   #     entity_category: "diagnostic"
   #     disabled_by_default: true
       
+# -----------------------------------------------------------------------------
+# Over-The-Air Updates & Network Diagnostics
+# -----------------------------------------------------------------------------
+ota:
+  - platform: esphome
